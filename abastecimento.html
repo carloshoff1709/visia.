@@ -806,153 +806,189 @@ function renderImagemLista(){
   desenharImagemTransporte(itens, dataTransp, obs, solicitante, '', true);
 }
 
-// Desenha a imagem da lista de transporte. Se salvar=true, grava no histórico.
+/* ═══════════ LISTA DE TRANSPORTE — imagem A4 em alta definição (300 dpi) ═══════════
+   Desenha em "pontos" de uma folha A4 (794 x 1123, como no navegador) e multiplica
+   por ESC para sair em 2480 x 3508 px. Lista longa vira várias páginas. */
+const A4W=794, A4H=1123, ESC=2480/794, MARG=40;
+let _paginasLista=[];   // dataURLs das páginas geradas (para baixar / imprimir / WhatsApp)
+
 function desenharImagemTransporte(itens, dataTransp, obs, solicitante, horaSalva, salvar){
   if(!itens || itens.length===0){ alert('Lista vazia.'); return; }
   const agora=(horaSalva? (dataTransp+' '+horaSalva) : (new Date().toLocaleDateString('pt-BR')+' '+new Date().toLocaleTimeString('pt-BR').slice(0,5)));
-
-  const W=760;
-  const headerH=210;
-  const rowH=40, prodGap=18;
-  const obsH = obs ? 46 : 0;
-  let bodyH=0;
-  itens.forEach(it=>{ bodyH += 34 + it.pecas.length*rowH + prodGap; });
-  const H=headerH+obsH+bodyH+50;
-
-  const cv=document.createElement('canvas');
-  cv.width=W; cv.height=H;
-  const ctx=cv.getContext('2d');
-  ctx.fillStyle='#FFFFFF'; ctx.fillRect(0,0,W,H);
-  ctx.fillStyle='#1A2540'; ctx.fillRect(0,0,W,120);
-
-  function baixar(){
-    let dataUrl='';
-    try{ dataUrl=cv.toDataURL('image/png'); }
-    catch(err){ alert('Nao foi possivel gerar a imagem neste dispositivo.'); return; }
-    // mostra a imagem num modal com preview + botoes (mais confiavel que download automatico)
-    const nomeArq='Lista_Transporte_'+new Date().toISOString().slice(0,10)+'.png';
-    const ov=document.createElement('div');
-    ov.className='overlay'; ov.id='ov-img';
-    ov.innerHTML=`<div class="modal" style="max-width:560px;">
-      <h2>📄 Lista de Transporte</h2>
-      <p>Imagem gerada. Baixe ou compartilhe no WhatsApp.</p>
-      <div style="max-height:360px;overflow:auto;border:1px solid #E3E8EF;border-radius:8px;margin-bottom:14px;">
-        <img src="${dataUrl}" style="width:100%;display:block;" alt="Lista de Transporte">
-      </div>
-      <div class="mbtns">
-        <button class="mb-cancel" onclick="fecharOv('ov-img')">Fechar</button>
-        <a class="mb-ok" href="${dataUrl}" download="${nomeArq}" style="flex:1;background:#1D9E75;text-decoration:none;text-align:center;line-height:1.4;padding:11px;border-radius:9px;color:#fff;font-weight:700;">⬇ Baixar imagem</a>
-        <button class="mb-ok" style="flex:1;background:#25D366;" onclick="abrirWhatsappImg()">WhatsApp</button>
-      </div>
-      <p style="font-size:11px;color:#9CA3AF;margin-top:10px;">No celular: segure a imagem acima para salvar, depois anexe no WhatsApp.</p>
-    </div>`;
-    document.body.appendChild(ov);
-    // guarda a imagem para o botao de whatsapp
-    window._ultimaImgLista=dataUrl;
-  }
-
+  const totalPecas=itens.reduce((s,it)=>s+it.pecas.length,0);
   const logo=new Image();
   let feito=false;
-  function desenhaResto(){
+  function gerar(){
     if(feito) return; feito=true;
-    ctx.fillStyle='#FFFFFF';
-    ctx.font='bold 22px Arial'; ctx.textAlign='right';
-    ctx.fillText('LISTA DE TRANSPORTE', W-30, 55);
-    ctx.font='13px Arial'; ctx.fillStyle='#B9C4D4';
-    ctx.fillText('Movimentacao CAD/GRC -> Celulas de Montagem', W-30, 80);
-    ctx.textAlign='left';
-    let y=150;
-    ctx.fillStyle='#1A2540'; ctx.font='bold 13px Arial';
-    ctx.fillText('Solicitado em:', 30, y);
-    ctx.fillText('Transporte para:', 300, y);
-    ctx.fillText('Solicitante:', 560, y);
-    ctx.font='13px Arial'; ctx.fillStyle='#374151';
-    ctx.fillText(agora, 30, y+20);
-    ctx.fillText(dataTransp+' (noite)', 300, y+20);
-    ctx.fillText(solicitante, 560, y+20);
-    ctx.strokeStyle='#E3E8EF'; ctx.lineWidth=1;
-    ctx.beginPath(); ctx.moveTo(30,y+38); ctx.lineTo(W-30,y+38); ctx.stroke();
+    // contexto só para medir texto
+    const med=document.createElement('canvas').getContext('2d');
+    const fonte=(peso,tam)=>`${peso} ${tam}px Arial, Helvetica, sans-serif`;
+    function cortar(txt,larg,f){ med.font=f; txt=String(txt||''); if(med.measureText(txt).width<=larg) return txt;
+      while(txt.length>1 && med.measureText(txt+'…').width>larg) txt=txt.slice(0,-1); return txt+'…'; }
+    function quebrar(txt,larg,f){ med.font=f; const pal=String(txt||'').split(' '); const lin=[]; let l='';
+      pal.forEach(p=>{ const t=l?l+' '+p:p; if(med.measureText(t).width>larg && l){ lin.push(l); l=p; } else l=t; }); if(l) lin.push(l); return lin; }
 
-    let yBase=headerH+10;
-    // observação (se houver), em destaque
-    if(obs){
-      ctx.fillStyle='#FFF7E6'; ctx.fillRect(30, headerH-8, W-60, 38);
-      ctx.strokeStyle='#F2B807'; ctx.lineWidth=1; ctx.strokeRect(30, headerH-8, W-60, 38);
-      ctx.fillStyle='#92400E'; ctx.font='bold 12px Arial';
-      ctx.fillText('OBS: ', 40, headerH+15);
-      ctx.fillStyle='#374151'; ctx.font='12px Arial';
-      // quebra a observação se for longa
-      const maxObs=95;
-      const obsTxt = obs.length>maxObs ? obs.slice(0,maxObs)+'…' : obs;
-      ctx.fillText(obsTxt, 78, headerH+15);
-      yBase = headerH + obsH + 10;
-    }
-
-    y=yBase;
+    // monta a sequência de blocos (produto e peça) com altura conhecida
+    const LARG=A4W-2*MARG;
+    const blocos=[];
     itens.forEach(it=>{
-      ctx.fillStyle='#12233A'; ctx.font='bold 15px Arial';
-      ctx.fillText(it.produto, 30, y);
-      ctx.fillStyle='#6B7280'; ctx.font='11px Arial';
-      ctx.fillText('Entrada na montagem: '+it.entrada, 30, y+16);
-      y+=34;
-      it.pecas.forEach(pc=>{
-        ctx.fillStyle = pc.fabricada ? '#F2B807' : '#E24B4A';
-        ctx.beginPath(); ctx.arc(40, y-4, 5, 0, Math.PI*2); ctx.fill();
-        // linha 1: id + status
-        ctx.fillStyle='#1A2540'; ctx.font='bold 13px Arial';
-        ctx.fillText(pc.id, 56, y);
-        ctx.fillStyle='#6B7280'; ctx.font='12px Arial';
-        ctx.fillText('('+pc.setor+')   fab '+pc.fab+'   '+(pc.fabricada?'FABRICADA':'A FABRICAR'), 200, y);
-        // linha 2: origem -> destino, em destaque
-        ctx.fillStyle='#185FA5'; ctx.font='bold 12px Arial';
-        const orig=pc.origem||'-', dest=pc.destino||'-';
-        ctx.fillText('De: '+orig+'    →    Para: '+dest, 56, y+16);
-        y+=rowH;
-      });
-      y+=prodGap;
+      blocos.push({tipo:'prod', h:44, it});
+      it.pecas.forEach(pc=>blocos.push({tipo:'peca', h:46, pc, it}));
+      blocos.push({tipo:'esp', h:10});
     });
-    ctx.fillStyle='#9CA3AF'; ctx.font='11px Arial'; ctx.textAlign='center';
-    ctx.fillText('VISIA Construcao Modular - Sistema de Gestao de Producao', W/2, H-18);
-    baixar();
-    // salva a lista no histórico só quando é uma geração nova (não ao regenerar do histórico)
+    const obsLinhas = obs ? quebrar('OBS: '+obs, LARG-24, fonte('normal',12)) : [];
+    const H_CAB1=150+(obsLinhas.length? obsLinhas.length*16+20 : 0), H_CABN=70, H_ROD=40;
+
+    // distribui em páginas
+    const paginas=[]; let atual=[], y=H_CAB1, limite=A4H-H_ROD-10;
+    blocos.forEach((b,i)=>{
+      const prox=blocos[i+1];
+      const precisa = b.tipo==='prod' && prox ? b.h+prox.h : b.h;   // não deixa título de módulo sozinho no pé da página
+      if(y+precisa>limite && atual.length){ paginas.push(atual); atual=[]; y=H_CABN; }
+      if(b.tipo==='esp' && !atual.length) return;
+      atual.push(b); y+=b.h;
+    });
+    if(atual.length) paginas.push(atual);
+
+    _paginasLista = paginas.map((pag,ip)=>{
+      const cv=document.createElement('canvas'); cv.width=Math.round(A4W*ESC); cv.height=Math.round(A4H*ESC);
+      const c=cv.getContext('2d'); c.scale(ESC,ESC);
+      c.fillStyle='#FFFFFF'; c.fillRect(0,0,A4W,A4H);
+      c.textBaseline='alphabetic';
+      let y;
+      if(ip===0){
+        // cabeçalho completo: logo (sobre branco) + título + faixa azul
+        try{ const lh=46, lw=logo.width*lh/logo.height; if(logo.width) c.drawImage(logo, MARG, 26, lw, lh); }catch(_){}
+        c.fillStyle='#1A2540'; c.textAlign='right'; c.font=fonte('bold',24); c.fillText('LISTA DE TRANSPORTE', A4W-MARG, 50);
+        c.fillStyle='#6B7280'; c.font=fonte('normal',12); c.fillText('Movimentação para as células de montagem · '+totalPecas+' peça(s)', A4W-MARG, 70);
+        c.textAlign='left';
+        c.fillStyle='#185FA5'; c.fillRect(MARG, 86, LARG, 3);
+        const col=[MARG, MARG+LARG*0.36, MARG+LARG*0.68];
+        c.fillStyle='#6B7280'; c.font=fonte('bold',11);
+        c.fillText('SOLICITADO EM', col[0], 110); c.fillText('TRANSPORTE PARA', col[1], 110); c.fillText('SOLICITANTE', col[2], 110);
+        c.fillStyle='#1A2540'; c.font=fonte('bold',14);
+        c.fillText(cortar(agora,LARG*0.34,fonte('bold',14)), col[0], 130);
+        c.fillText(cortar(dataTransp+' (noite)',LARG*0.30,fonte('bold',14)), col[1], 130);
+        c.fillText(cortar(solicitante,LARG*0.32,fonte('bold',14)), col[2], 130);
+        y=150;
+        if(obsLinhas.length){
+          const hObs=obsLinhas.length*16+12;
+          c.fillStyle='#FFF7E6'; c.fillRect(MARG, y, LARG, hObs); c.strokeStyle='#F2B807'; c.lineWidth=1; c.strokeRect(MARG, y, LARG, hObs);
+          c.fillStyle='#92400E'; c.font=fonte('bold',12);
+          obsLinhas.forEach((l,k)=>c.fillText(l, MARG+12, y+20+k*16));
+          y+=hObs+8;
+        }
+      }else{
+        // páginas seguintes: cabeçalho compacto
+        c.fillStyle='#1A2540'; c.font=fonte('bold',16); c.fillText('LISTA DE TRANSPORTE', MARG, 38);
+        c.fillStyle='#6B7280'; c.font=fonte('normal',11); c.textAlign='right'; c.fillText('Transporte para '+dataTransp+' · continuação', A4W-MARG, 38); c.textAlign='left';
+        c.fillStyle='#185FA5'; c.fillRect(MARG, 48, LARG, 2);
+        y=H_CABN;
+      }
+
+      pag.forEach(b=>{
+        if(b.tipo==='prod'){
+          c.fillStyle='#EEF2F7'; c.fillRect(MARG, y+4, LARG, 34);
+          c.fillStyle='#12233A'; c.font=fonte('bold',15); c.fillText(cortar(b.it.produto, LARG-200, fonte('bold',15)), MARG+10, y+26);
+          c.fillStyle='#6B7280'; c.font=fonte('normal',11); c.textAlign='right'; c.fillText('Entrada na montagem: '+b.it.entrada, A4W-MARG-10, y+26); c.textAlign='left';
+        }else if(b.tipo==='peca'){
+          const pc=b.pc, fab=pc.fabricada;
+          // bolinha de status
+          c.fillStyle = fab ? '#F2B807' : '#E24B4A'; c.beginPath(); c.arc(MARG+14, y+17, 5, 0, Math.PI*2); c.fill();
+          // etiqueta de status à direita
+          const tag=fab?'FABRICADA':'A FABRICAR'; c.font=fonte('bold',10); const tw=c.measureText(tag).width+14;
+          c.fillStyle = fab ? '#FFF3C4' : '#FDEBEC'; c.fillRect(A4W-MARG-tw, y+6, tw, 18);
+          c.fillStyle = fab ? '#92400E' : '#A32D2D'; c.textAlign='center'; c.fillText(tag, A4W-MARG-tw/2, y+19); c.textAlign='left';
+          // ID curto (sem o sufixo do produto, que já está no título) + data
+          const idCurto=formatarId(pc.id, (b.it.produto||'').split(' - ')[0]).principal || pc.id;
+          c.fillStyle='#1A2540'; c.font=fonte('bold',13);
+          const idTxt=cortar(idCurto, LARG*0.42, fonte('bold',13)); c.fillText(idTxt, MARG+28, y+21);
+          c.fillStyle='#6B7280'; c.font=fonte('normal',11);
+          c.fillText(cortar('fab '+pc.fab+'  ·  '+pc.setor, LARG*0.40, fonte('normal',11)), MARG+28+LARG*0.44, y+21);
+          // origem → destino
+          c.fillStyle='#185FA5'; c.font=fonte('bold',12);
+          c.fillText(cortar('De: '+(pc.origem||'-')+'   →   Para: '+(pc.destino||'-'), LARG-40, fonte('bold',12)), MARG+28, y+38);
+          c.strokeStyle='#E3E8EF'; c.lineWidth=0.6; c.beginPath(); c.moveTo(MARG+28, y+45); c.lineTo(A4W-MARG, y+45); c.stroke();
+        }
+        y+=b.h;
+      });
+
+      // rodapé
+      c.strokeStyle='#E3E8EF'; c.lineWidth=1; c.beginPath(); c.moveTo(MARG, A4H-34); c.lineTo(A4W-MARG, A4H-34); c.stroke();
+      c.fillStyle='#9CA3AF'; c.font=fonte('normal',10);
+      c.fillText('VISIA Construção Modular · Sistema de Gestão de Produção · gerado em '+agora, MARG, A4H-18);
+      c.textAlign='right'; c.fillText('Página '+(ip+1)+' de '+paginas.length, A4W-MARG, A4H-18); c.textAlign='left';
+      return cv.toDataURL('image/png');
+    });
+
+    mostrarPaginasLista(dataTransp);
     if(salvar){
       const dadosLista={data_transporte:dataTransp, observacao:obs, itens:itens};
       const body='action=salvar_lista&solicitante='+encodeURIComponent(solicitante)
         +'&data_transporte='+encodeURIComponent(dataTransp)
         +'&observacao='+encodeURIComponent(obs)
         +'&dados='+encodeURIComponent(JSON.stringify(dadosLista));
-      apiPost(body).then(r=>{
-        if(!(r&&r.ok)){ console.warn('Falha ao salvar lista no histórico'); }
-      }).catch(()=>{});
+      apiPost(body).then(r=>{ if(!(r&&r.ok)) console.warn('Falha ao salvar lista no histórico'); }).catch(()=>{});
     }
   }
-  logo.onload=function(){
-    try{ const lh=60, lw=logo.width*lh/logo.height; ctx.drawImage(logo, 30, 30, lw, lh); }catch(_){}
-    desenhaResto();
-  };
-  logo.onerror=desenhaResto;
-  // timeout de segurança: se o logo travar, desenha mesmo assim
-  setTimeout(desenhaResto, 1500);
+  logo.onload=gerar; logo.onerror=gerar; setTimeout(gerar,1500);
   logo.src=LOGO_LISTA;
 }
 
+function nomeArqLista(dataTransp,i){
+  const d=String(dataTransp||'').replace(/\//g,'-') || new Date().toISOString().slice(0,10);
+  return 'Lista_Transporte_'+d+(_paginasLista.length>1?'_p'+(i+1):'')+'.png';
+}
+function mostrarPaginasLista(dataTransp){
+  window._dataListaAtual=dataTransp;
+  const n=_paginasLista.length;
+  const ov=document.createElement('div'); ov.className='overlay'; ov.id='ov-img';
+  ov.innerHTML=`<div class="modal" style="max-width:600px;">
+    <h2>📄 Lista de Transporte</h2>
+    <p>${n} página(s) A4 em alta definição. Baixe, imprima ou envie no WhatsApp.</p>
+    <div style="max-height:420px;overflow:auto;border:1px solid #E3E8EF;border-radius:8px;margin-bottom:14px;background:#EEF1F5;padding:8px;">
+      ${_paginasLista.map((u,i)=>`<img src="${u}" style="width:100%;display:block;margin-bottom:8px;box-shadow:0 1px 4px rgba(0,0,0,.15);" alt="Página ${i+1}">`).join('')}
+    </div>
+    <div class="mbtns" style="flex-wrap:wrap;">
+      <button class="mb-cancel" onclick="fecharOv('ov-img')">Fechar</button>
+      <button class="mb-ok" style="flex:1;background:#1D9E75;" onclick="baixarPaginasLista()">⬇ Baixar</button>
+      <button class="mb-ok" style="flex:1;background:#185FA5;" onclick="imprimirPaginasLista()">🖨 Imprimir / PDF</button>
+      <button class="mb-ok" style="flex:1;background:#25D366;" onclick="abrirWhatsappImg()">WhatsApp</button>
+    </div>
+    <p style="font-size:11px;color:#9CA3AF;margin-top:10px;">No celular: use o botão WhatsApp (envia as páginas como imagens). No computador: Baixar e anexar, ou Imprimir.</p>
+  </div>`;
+  document.body.appendChild(ov);
+}
+function baixarPaginasLista(){
+  _paginasLista.forEach((u,i)=>setTimeout(()=>{
+    const a=document.createElement('a'); a.href=u; a.download=nomeArqLista(window._dataListaAtual,i);
+    document.body.appendChild(a); a.click(); a.remove();
+  }, i*400));
+}
+function imprimirPaginasLista(){
+  const w=window.open('','_blank');
+  if(!w){ alert('O navegador bloqueou a nova aba. Libere pop-ups para este site.'); return; }
+  w.document.write(`<!DOCTYPE html><html><head><title>Lista de Transporte</title><style>
+    @page{size:A4 portrait;margin:0}body{margin:0}img{width:210mm;height:297mm;display:block;page-break-after:always}
+    img:last-child{page-break-after:auto}</style></head><body>${_paginasLista.map(u=>`<img src="${u}">`).join('')}
+    <script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>`);
+  w.document.close();
+}
+
 function abrirWhatsappImg(){
-  fecharOv('ov-img');
-  // tenta compartilhamento nativo com a imagem (Web Share API - funciona no celular)
+  // celular: compartilhamento nativo com todas as páginas como imagens (escolha o WhatsApp)
   try{
-    if(window._ultimaImgLista && navigator.canShare){
-      fetch(window._ultimaImgLista).then(r=>r.blob()).then(blob=>{
-        const file=new File([blob],'Lista_Transporte.png',{type:'image/png'});
-        if(navigator.canShare({files:[file]})){
-          navigator.share({files:[file], title:'Lista de Transporte', text:'Lista de Transporte - Visia'});
-        }else{
-          window.open('https://web.whatsapp.com','_blank');
-        }
-      }).catch(()=>window.open('https://web.whatsapp.com','_blank'));
+    if(_paginasLista.length && navigator.canShare){
+      Promise.all(_paginasLista.map((u,i)=>fetch(u).then(r=>r.blob()).then(b=>new File([b],nomeArqLista(window._dataListaAtual,i),{type:'image/png'}))))
+        .then(files=>{
+          if(navigator.canShare({files})) return navigator.share({files, title:'Lista de Transporte', text:'Lista de Transporte - Visia'});
+          baixarPaginasLista(); window.open('https://web.whatsapp.com','_blank');
+        }).catch(()=>{});
       return;
     }
   }catch(_){}
-  // fallback: abre o whatsapp web (anexa a imagem manualmente)
+  // computador: baixa as imagens e abre o WhatsApp Web para anexar
+  baixarPaginasLista();
   window.open('https://web.whatsapp.com','_blank');
 }
 
