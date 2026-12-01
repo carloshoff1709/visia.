@@ -520,6 +520,7 @@ function abrirListasTransporte(){
     </div>
     <div class="mbtns" style="margin-top:12px;">
       <button class="mb-cancel" onclick="fecharOv('ov-listas')">Fechar</button>
+      ${souVisualizador()?'':`<button class="mb-ok" onclick="fecharOv('ov-listas');gerarListaTransporte();">➕ Gerar nova lista (atrasados + pedidos)</button>`}
     </div>
   </div>`;
   document.body.appendChild(ov);
