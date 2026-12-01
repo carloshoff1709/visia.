@@ -127,7 +127,7 @@ function render(){
     </div>
   </div>
   ${mods.length?mods.map(it=>`<div class="mod">
-    <h2><span>${esc(it.produto)}</span><small>entrada ${esc(it.entrada||'-')}</small></h2>
+    <h2 ${it.atrasado?'style="background:#FDEBEC;color:#791F1F"':''}><span>${it.atrasado?`<span class="tag" style="background:#E24B4A;color:#fff;margin-right:6px">ATRASADO desde ${esc(String(it.desde||'').slice(0,5))}</span>`:''}${esc(it.produto)}</span><small>entrada ${esc(it.entrada||'-')}</small></h2>
     ${it.vis.map(pc=>{ const st=estadoDe(pc); const idc=formatarId(pc.id,(it.produto||'').split(' - ')[0]).principal||pc.id;
       return `<div class="pc ${st}"><span class="dot"></span><div class="meio">
         <div class="id">${esc(idc)}</div>

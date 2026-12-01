@@ -98,7 +98,9 @@ body{font-family:'Source Sans 3','Segoe UI',Arial,sans-serif;background:#F4F6F9;
 .lt-nm{font-size:13px;font-weight:700;color:#1A2540;text-align:left;}
 .lt-sub{font-size:11px;color:#6B7280;margin-top:2px;text-align:left;}
 .lt-tag{display:inline-block;white-space:nowrap;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;margin-left:4px;}
-.lt-tag.parc{background:#FFF3C4;color:#92400E;} .lt-tag.aj{background:#E6F1FB;color:#0C447C;}
+.lt-tag.parc{background:#FFF3C4;color:#92400E;} .lt-tag.atr{background:#E24B4A;color:#fff;}
+.lt-sep{font-size:12px;font-weight:700;color:#374151;margin:10px 2px 6px;text-align:left;} .lt-sep.atr{color:#A32D2D;margin-top:2px;}
+.lt-mod.atr{border-color:#F7C1C1;} .lt-mod.atr .lt-mh{background:#FDF3F3;} .lt-tag.aj{background:#E6F1FB;color:#0C447C;}
 .lt .lt-msel{width:170px;}
 .lt-pcs{padding:2px 12px 4px 40px;}
 .lt-pc{display:flex;align-items:center;gap:7px;padding:6px 0;border-top:1px solid #F0F2F5;font-size:12px;}
@@ -822,8 +824,43 @@ function montarListaTransporte(){
   return itens;
 }
 
-function gerarListaTransporte(){
-  const itens=montarListaTransporte();
+/* ATRASADOS: peças de listas de dias anteriores que ainda não chegaram ao destino.
+   Regra: transportar primeiro os atrasados, depois os do dia. */
+function estadoAtualPorId(){
+  const m={};
+  MODULOS.forEach(mod=>mod.pecas.forEach(pc=>[pc,pc.estrutura].forEach(x=>{ if(x&&x.id) (m[x.id]=m[x.id]||[]).push(x.estado); })));
+  return id=>{ const f=m[id]; if(!f) return null; return f.find(e=>e!=='entregue')||'entregue'; };
+}
+async function buscarAtrasados(){
+  const r=await api('action=listas_anteriores&dias=7');
+  if(!r||!r.ok||!Array.isArray(r.listas)) return [];
+  const estadoDe=estadoAtualPorId(), visto={}, porProd={}, ordem=[];
+  // da lista mais antiga para a mais nova: a peça fica com a data do 1º pedido
+  r.listas.slice().sort((a,b)=>dataNumBR(a.data)-dataNumBR(b.data)||String(a.hora).localeCompare(String(b.hora))).forEach(L=>{
+    let d; try{ d=JSON.parse(L.dados); }catch(_){ return; }
+    (d.itens||[]).forEach(it=>(it.pecas||[]).forEach(pc=>{
+      const ch=pc.id+'|'+(pc.origem||'');
+      if(visto[ch]){ visto[ch].destino=pc.destino; return; }   // mantém a data do 1º pedido e o destino mais recente
+      const est=estadoDe(pc.id);
+      if(!est || est==='entregue'){ visto[ch]={}; return; }   // já chegou (ou saiu do sistema): não está atrasada
+      if(!porProd[it.produto]){ porProd[it.produto]={produto:it.produto, entrada:it.entrada, id_produto:(it.produto||'').split(' - ')[0], atrasado:true, desde:L.data, pecas:[]}; ordem.push(it.produto); }
+      const {_idx, ...base}=pc;
+      const nova={...base, fabricada: est==='produzida', atrasado:true, desde:L.data};
+      porProd[it.produto].pecas.push(nova); visto[ch]=nova;
+    }));
+  });
+  return ordem.map(k=>porProd[k]);
+}
+function dataNumBR(s){ const p=String(s||'').split('/'); return p.length===3?Number(p[2]+p[1]+p[0]):0; }
+
+async function gerarListaTransporte(){
+  const st=document.getElementById('status'); if(st) st.textContent='Verificando atrasados de listas anteriores…';
+  let atrasados=[]; try{ atrasados=await buscarAtrasados(); }catch(_){}
+  if(st) st.textContent='';
+  const jaAtrasada={}; atrasados.forEach(it=>it.pecas.forEach(pc=>jaAtrasada[pc.id+'|'+(pc.origem||'')]=1));
+  // do dia: o que está solicitado agora, sem repetir o que já entrou como atrasado
+  const doDia=montarListaTransporte().map(it=>({...it, pecas:it.pecas.filter(pc=>!jaAtrasada[pc.id+'|'+(pc.origem||'')])})).filter(it=>it.pecas.length);
+  const itens=[...atrasados, ...doDia];
   if(itens.length===0){ alert('Nenhuma peca foi solicitada para transporte ainda.\n\nPrimeiro selecione as pecas nos cards e clique em "Solicitar transporte". Depois gere a lista.'); return; }
   const hojeIso=new Date().toISOString().slice(0,10);
   // destinos: células de montagem ("Montagem 1 – Monoblocos Pesados (Pav 1)") + setores (CAD, GRC...)
@@ -841,13 +878,14 @@ function gerarListaTransporte(){
   // estado da tela: módulo (marcado, aberto, destino) e peças (marcada, origem, destino próprio)
   const mods=itens.map(it=>{
     const cel=MONTAGENS_LISTA.find(m=> String(m.setor).toUpperCase()===String(it.celula||'').toUpperCase());
-    const sugs=it.pecas.map(pc=>sugereDestino(pc.destino));
-    const dest= cel ? rotuloCel(cel) : (sugs.find(ehCelula) || destCelulas[0] || DESTINOS[0] || '');
+    const sugs=it.pecas.map(pc=> it.atrasado && DESTINOS.indexOf(pc.destino)>-1 ? pc.destino : sugereDestino(pc.destino));
+    const dest= it.atrasado ? (sugs.find(ehCelula) || (cel?rotuloCel(cel):'') || destCelulas[0] || '')
+              : cel ? rotuloCel(cel) : (sugs.find(ehCelula) || destCelulas[0] || DESTINOS[0] || '');
     return { it, on:true, open:false, dest,
       pecas: it.pecas.map((pc,k)=>{
         const sg=sugs[k];
         // peça que vai para a montagem segue o módulo; estrutura (vai p/ CAD/GRC) mantém o próprio destino
-        const segue = !sg || ehCelula(sg);
+        const segue = !sg || (it.atrasado ? sg===dest : ehCelula(sg));
         return { pc, on:true, origem:pc.origem||'', dest: segue? '' : sg, padrao: segue? '' : sg };
       }) };
   });
@@ -883,18 +921,21 @@ function ltRender(){
   const {mods, DESTINOS}=window._LT;
   const op=(sel,seg)=> (seg?`<option value="" ${!sel?'selected':''}>= módulo</option>`:'')+DESTINOS.map(d=>`<option ${d===sel?'selected':''}>${escLT(d)}</option>`).join('');
   let nm=0, np=0, nf=0, na=0;
+  const temAtr=mods.some(m=>m.it.atrasado);
   document.getElementById('lt-mods').innerHTML=mods.map((m,i)=>{
+    const sep = !temAtr ? '' : (i===0 && m.it.atrasado) ? `<div class="lt-sep atr">⏰ Atrasados de listas anteriores — transportar primeiro</div>`
+              : (!m.it.atrasado && (i===0 || mods[i-1].it.atrasado)) ? `<div class="lt-sep">📦 Pedidos do dia</div>` : '';
     const marc=m.pecas.filter(p=>p.on).length, ativo=m.on&&marc>0;
     if(ativo){ nm++; m.pecas.forEach(p=>{ if(p.on){ np++; if(p.pc.fabricada) nf++; else na++; } }); }
     const parcial=ativo && marc<m.pecas.length;
     const ajust=m.pecas.filter(p=>p.on&&p.dest!==p.padrao).length;
     const idProd=(m.it.produto||'').split(' - ')[0];
-    return `<div class="lt-mod ${ativo?'':'fora'}">
+    return sep+`<div class="lt-mod ${ativo?'':'fora'} ${m.it.atrasado?'atr':''}">
       <div class="lt-mh" onclick="ltAbrir(${i})">
         <span class="lt-ck ${ativo?(parcial?'meio':'on'):''}" onclick="event.stopPropagation();ltModulo(${i})">${ativo?(parcial?'–':'✓'):''}</span>
         <span class="lt-seta">${m.open?'▼':'▶'}</span>
         <div style="flex:1;min-width:0;">
-          <div class="lt-nm">${escLT(m.it.produto)}</div>
+          <div class="lt-nm">${m.it.atrasado?`<span class="lt-tag atr" style="margin:0 6px 0 0;">ATRASADO desde ${escLT(m.it.desde.slice(0,5))}</span>`:''}${escLT(m.it.produto)}</div>
           <div class="lt-sub">${ativo?`${marc} de ${m.pecas.length} peça(s)`:'fora desta lista'} · entrada ${escLT(m.it.entrada)}
             ${parcial?'<span class="lt-tag parc">seleção parcial</span>':''}${ajust?`<span class="lt-tag aj">${ajust} destino(s) ajustado(s)</span>`:''}</div>
         </div>
@@ -923,7 +964,7 @@ function ltTodos(v){ if(!v) return; window._LT.mods.forEach(m=>{ if(m.on&&m.peca
 // monta a lista final a partir das escolhas da tela
 function ltItensFinais(){
   return window._LT.mods.filter(m=>m.on).map(m=>({
-    produto:m.it.produto, entrada:m.it.entrada,
+    produto:m.it.produto, entrada:m.it.entrada, ...(m.it.atrasado?{atrasado:true, desde:m.it.desde}:{}),
     pecas:m.pecas.filter(p=>p.on).map(p=>({...p.pc, origem:(p.origem||'').trim()||p.pc.origem, destino:p.dest||m.dest||p.pc.destino}))
   })).filter(it=>it.pecas.length);
 }
@@ -1067,8 +1108,12 @@ function desenharImagemTransporte(itens, dataTransp, obs, solicitante, horaSalva
 
       pag.forEach(b=>{
         if(b.tipo==='prod'){
-          c.fillStyle='#EEF2F7'; c.fillRect(MARG, y+4, LARG, 34);
-          c.fillStyle='#12233A'; c.font=fonte('bold',15); c.fillText(cortar(b.it.produto, LARG-200, fonte('bold',15)), MARG+10, y+26);
+          const atr=b.it.atrasado;
+          c.fillStyle= atr ? '#FDEBEC' : '#EEF2F7'; c.fillRect(MARG, y+4, LARG, 34);
+          let xt=MARG+10;
+          if(atr){ const tg='ATRASADO desde '+String(b.it.desde||'').slice(0,5); c.font=fonte('bold',10); const tw=c.measureText(tg).width+12;
+            c.fillStyle='#E24B4A'; c.fillRect(xt, y+12, tw, 18); c.fillStyle='#FFFFFF'; c.fillText(tg, xt+6, y+25); xt+=tw+8; }
+          c.fillStyle= atr ? '#791F1F' : '#12233A'; c.font=fonte('bold',15); c.fillText(cortar(b.it.produto, A4W-MARG-200-xt, fonte('bold',15)), xt, y+26);
           c.fillStyle='#6B7280'; c.font=fonte('normal',11); c.textAlign='right'; c.fillText('Entrada na montagem: '+b.it.entrada, A4W-MARG-10, y+26); c.textAlign='left';
         }else if(b.tipo==='peca'){
           const pc=b.pc, fab=pc.fabricada, ent=pc.entregue;
