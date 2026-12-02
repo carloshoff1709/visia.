@@ -323,9 +323,15 @@ async function setoresImpressao(){
   MODULOS.forEach(m=>pecasDe(m).forEach(p=>{ const sf=String(p.setor_fabrica||'').trim(); if(sf && !lista.some(x=>x.toUpperCase()===sf.toUpperCase())) lista.push(sf); }));
   SETORES_IMP=lista; return lista;
 }
+let _abrindoImp=false;
 async function abrirImpressao(){
   if(!MODULOS.length){ alert('Nada para imprimir ainda.'); return; }
-  const setores=await setoresImpressao();
+  // evita abrir duas janelas (clique duplo enquanto carrega): com duas, os campos repetidos
+  // fazem a lista de peças aparecer na janela de trás
+  if(_abrindoImp || document.getElementById('ov-imp')) return;
+  _abrindoImp=true;
+  let setores=[]; try{ setores=await setoresImpressao(); await catalogoImpressao(); } finally { _abrindoImp=false; }
+  if(document.getElementById('ov-imp')) return;
   const ov=document.createElement('div'); ov.className='ov'; ov.id='ov-imp';
   ov.innerHTML=`<div class="box">
     <h2>🖨 Imprimir planejamento (A3)</h2>
