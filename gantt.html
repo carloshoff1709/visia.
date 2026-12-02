@@ -68,6 +68,7 @@
   .peca.estr .esq{padding-left:44px;}
   .mk{position:absolute;top:9px;width:16px;height:16px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.08);}
   .mk.a_produzir{background:#fff;border:2px solid var(--cinza);}
+  .mk.atrasada{background:#FDDADA;border:2px solid var(--vermelho);}   /* a produzir com data de fabricação vencida */
   .mk.produzida{background:var(--verde);}
   .mk.entregue{background:var(--azul);}
   .mk.durante{box-shadow:0 0 0 3px var(--ambar);}
@@ -87,6 +88,12 @@
   .ov input[type=date],.ov select{width:100%;padding:8px;border:1px solid #D8DCE3;border-radius:8px;font-size:14px;background:#fff;}
   .ov .op{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:8px;border:1px solid var(--linha);border-radius:8px;margin-top:6px;cursor:pointer;}
   .ov .op small{display:block;color:var(--suave);font-size:11px;}
+  .ov .pc-btn{width:100%;padding:8px;border:1px solid #D8DCE3;border-radius:8px;font-size:14px;background:#fff;text-align:left;cursor:pointer;color:inherit;}
+  .ov .pc-btn:after{content:"▾";float:right;color:var(--suave);}
+  .ov .pc-lista{display:none;position:absolute;left:0;right:0;top:40px;max-height:230px;overflow:auto;background:#fff;border:1px solid #D8DCE3;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);z-index:5;padding:4px 0;}
+  .ov label.pc-op{display:flex;gap:8px;align-items:center;padding:7px 12px;font-size:13px;cursor:pointer;}
+  .ov label.pc-op:hover{background:#F5F7FA;} .ov label.pc-op input{width:16px;height:16px;margin:0;}
+  .ov .pc-op small{color:#9CA3AF;font-size:11px;} .ov .pc-vazio{padding:10px 12px;font-size:12px;color:#9CA3AF;}
   .ov .bts{display:flex;gap:8px;margin-top:16px;}
   .ov .bts button{flex:1;padding:10px;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;}
   .ov .erro{color:var(--vermelho);font-size:12px;min-height:16px;margin-top:6px;}
@@ -97,7 +104,10 @@
     .barra{padding:4px 0;border:none;} .legenda{margin-left:0;}
     .area{overflow:visible;max-height:none;margin:0;border:none;border-radius:0;}
     .esq,.cab{position:static !important;}
-    .row{break-inside:avoid;}
+    .row{break-inside:avoid;min-height:22px;}
+    .esq{padding:2px 10px;} .peca .id,.nome-mod{font-size:10px;} .peca .nm,.datas-mod{font-size:8px;margin-top:0;}
+    .mk{top:4px;width:12px;height:12px;} .barra-mod{top:3px;height:15px;font-size:9px;padding:1px 5px;} .marco{top:4px;width:12px;height:12px;}
+    .semdata{top:4px;font-size:9px;}
     .faixa{overflow:hidden;}   /* corta barras que passam do período escolhido */
     .ov{display:none !important;}
     .so-impressao{display:block;font-size:11px;color:#6B7280;padding:4px 0;}
@@ -122,6 +132,7 @@
     <span><span style="width:2px;height:12px;background:var(--vermelho);display:inline-block;"></span>Hoje</span>
     <span><span class="lg-dot" style="background:var(--azul);border-radius:3px;"></span>Módulo na linha</span>
     <span class="lg-peca"><span class="lg-dot" style="background:#fff;border:2px solid var(--cinza);"></span>A produzir</span>
+    <span class="lg-peca"><span class="lg-dot" style="background:#FDDADA;border:2px solid var(--vermelho);"></span>Atrasada</span>
     <span class="lg-peca"><span class="lg-dot" style="background:var(--verde);"></span>Produzida</span>
     <span class="lg-peca"><span class="lg-dot" style="background:var(--azul);"></span>Entregue na montagem</span>
     <span class="lg-peca"><span class="lg-dot" style="background:#fff;box-shadow:0 0 0 3px var(--ambar);"></span>Fabricada com o módulo na linha</span>
@@ -197,11 +208,7 @@ async function carregar(){
   MODULOS=r.map(m=>({...m, ent:dia(m.data_entrada), sai:dia(m.data_saida)}))
            .sort((a,b)=>(a.ent??9e9)-(b.ent??9e9));
   if(!MODULOS.length){ st.textContent='Nenhum módulo cadastrado ainda. Importe o planejamento pela aba Cadastro.'; return; }
-  // intervalo do gráfico: todas as entradas, saídas e fabricações, com folga de 3 dias
-  const datas=[];
-  MODULOS.forEach(m=>{ [m.ent,m.sai].forEach(d=>d!=null&&datas.push(d)); pecasDe(m).forEach(p=>{const d=dia(p.data_fab); if(d!=null) datas.push(d);}); });
-  const hoje=Math.floor(Date.now()/86400000); datas.push(hoje);
-  INI=Math.min(...datas)-3; FIM=Math.max(...datas)+3;
+  calcIntervalo();
   const semSaida=MODULOS.filter(m=>m.sai==null).length;
   st.textContent=MODULOS.length+' módulo(s). '+(semSaida?semSaida+' sem data de saída: inclua a coluna data_saida na importação.':'Clique num módulo para ver as peças.');
   desenhar();
@@ -264,9 +271,10 @@ function desenhar(){
         const d=dia(p.data_fab);
         const f=fase(d,m.ent,m.sai);
         const nomeFase=f==='durante'?' — fabricada com o módulo na linha':f==='depois'?' — fabricada após a saída do módulo':'';
-        const estadoTxt={a_produzir:'a produzir',produzida:'produzida',entregue:'entregue na montagem'}[p.estado]||p.estado||'';
+        const atrasada=(p.estado||'a_produzir')==='a_produzir' && d!=null && d<Math.floor((Date.now()-3*3600000)/86400000);
+        const estadoTxt=atrasada?'ATRASADA (a produzir, data vencida)':({a_produzir:'a produzir',produzida:'produzida',entregue:'entregue na montagem'}[p.estado]||p.estado||'');
         const marcador=d!=null
-          ? `<div class="mk ${p.estado||'a_produzir'} ${f}${p.excedente?' excedente':''}" style="left:${px(d)+DIA/2-8}px" title="${p.id}: fabricação ${p.data_fab}, ${estadoTxt}${nomeFase}${p.excedente?' — EXCEDENTE (tirada do planejamento)':''}"></div>`
+          ? `<div class="mk ${p.estado||'a_produzir'}${atrasada?' atrasada':''} ${f}${p.excedente?' excedente':''}" style="left:${px(d)+DIA/2-8}px" title="${p.id}: fabricação ${p.data_fab}, ${estadoTxt}${nomeFase}${p.excedente?' — EXCEDENTE (tirada do planejamento)':''}"></div>`
           : `<div class="semdata">sem data de fabricação</div>`;
         h+=`<div class="row peca${p.estr?' estr':''}">
           <div class="esq"><span class="id" title="${p.id}">${p.estr?'↳ ':''}${p.nome||idCurto(p.id,m.id_produto)}</span><span class="nm">${p.nome?idCurto(p.id,m.id_produto):''}${p.excedente?'<span class="tag-exc">EXCEDENTE</span>':''}</span></div>
@@ -278,8 +286,19 @@ function desenhar(){
   g.innerHTML=h;
 }
 
-function alternar(i){ const id=MODULOS[i].id_produto; ABERTOS.has(id)?ABERTOS.delete(id):ABERTOS.add(id); desenhar(); }
-function expandirTodos(abrir){ ABERTOS=abrir?new Set(MODULOS.map(m=>m.id_produto)):new Set(); desenhar(); }
+/* Intervalo do eixo: entradas e saídas dos módulos + hoje.
+   As datas de fabricação só entram para os módulos ABERTOS (são as peças que estão visíveis).
+   Assim não aparecem meses vazios por causa de peças de módulos fechados. */
+function calcIntervalo(){
+  const datas=[Math.floor((Date.now()-3*3600000)/86400000)];
+  MODULOS.forEach(m=>{
+    [m.ent,m.sai].forEach(d=>d!=null&&datas.push(d));
+    if(ABERTOS.has(m.id_produto)) pecasDe(m).forEach(p=>{const d=dia(p.data_fab); if(d!=null) datas.push(d);});
+  });
+  INI=Math.min(...datas)-3; FIM=Math.max(...datas)+3;
+}
+function alternar(i){ const id=MODULOS[i].id_produto; ABERTOS.has(id)?ABERTOS.delete(id):ABERTOS.add(id); calcIntervalo(); desenhar(); }
+function expandirTodos(abrir){ ABERTOS=abrir?new Set(MODULOS.map(m=>m.id_produto)):new Set(); calcIntervalo(); desenhar(); irParaHoje(); }
 function zoom(dir){
   const passos=[8,12,18,28,40,56];
   let k=passos.indexOf(DIA); if(k<0) k=3;
@@ -312,18 +331,75 @@ async function abrirImpressao(){
     <h2>🖨 Imprimir planejamento (A3)</h2>
     <label class="t">De</label><input type="date" id="imp-de" value="${isoDe(INI+3)}">
     <label class="t">Até</label><input type="date" id="imp-ate" value="${isoDe(FIM-3)}">
+    <p style="font-size:11px;color:#9CA3AF;margin-top:4px;">No modo explodido, peças fabricadas antes de "De" ficam fora da folha: recue a data se quiser vê-las.</p>
     <label class="t">Setor</label>
-    <select id="imp-setor"><option value="">Todos os setores</option>${setores.map(x=>`<option value="${x}">${x}</option>`).join('')}</select>
+    <select id="imp-setor" onchange="trocarSetorImp()"><option value="">Todos os setores</option>${setores.map(x=>`<option value="${x}">${x}</option>`).join('')}</select>
     <label class="t">Conteúdo</label>
-    <label class="op"><input type="radio" name="imp-tipo" value="mod" checked><span>Só os módulos<small>Uma linha por módulo, com a barra de entrada e saída.</small></span></label>
-    <label class="op"><input type="radio" name="imp-tipo" value="exp"><span>Explodido (com as peças)<small>Cada módulo com as peças e a data de fabricação.</small></span></label>
+    <label class="op"><input type="radio" name="imp-tipo" value="mod" checked onchange="mostrarPecasImp()"><span>Só os módulos<small>Uma linha por módulo, com a barra de entrada e saída.</small></span></label>
+    <label class="op"><input type="radio" name="imp-tipo" value="exp" onchange="mostrarPecasImp()"><span>Explodido (com as peças)<small>Cada módulo com as peças e a data de fabricação.</small></span></label>
+    <div id="imp-pecas-wrap" style="display:none;">
+      <label class="t">Peças</label>
+      <div style="position:relative;">
+        <button type="button" class="pc-btn" id="imp-pecas-btn" onclick="alternarListaPecasImp()">Todas as peças</button>
+        <div class="pc-lista" id="imp-pecas-lista"></div>
+      </div>
+    </div>
     <div class="erro" id="imp-erro"></div>
     <div class="bts"><button style="background:#EEF0F4;color:#374151;" onclick="document.getElementById('ov-imp').remove()">Cancelar</button>
       <button style="background:var(--azul);color:#fff;" onclick="imprimirA3()">Gerar</button></div>
     <p style="font-size:11px;color:#9CA3AF;margin-top:10px;">Na janela de impressão, escolha "Salvar como PDF" para baixar o arquivo.</p>
   </div>`;
   document.body.appendChild(ov);
+  PECAS_IMP_SEL=null; opcoesPecasImp();
+  ov.addEventListener('click',ev=>{   // fecha a lista de peças ao clicar fora
+    const l=document.getElementById('imp-pecas-lista'), b=document.getElementById('imp-pecas-btn');
+    if(l && l.style.display==='block' && !l.contains(ev.target) && ev.target!==b) l.style.display='none';
+  });
 }
+/* Peças para o modo explodido: "Todas" ou uma/várias, do Catálogo, em cascata com o setor */
+let CATALOGO_IMP=null, PECAS_IMP_SEL=null;   // null = todas
+async function catalogoImpressao(){
+  if(CATALOGO_IMP) return CATALOGO_IMP;
+  let lista=[];
+  try{ const r=await api('action=catalogo_pcp'); if(r&&r.ok&&Array.isArray(r.pecas)) lista=r.pecas.filter(p=>p.nome_peca); }catch(_){}
+  // completa com nomes que estão nos módulos (e serve de reserva se o catálogo falhar)
+  const up=x=>String(x||'').trim().toUpperCase();
+  MODULOS.forEach(m=>pecasDe(m).forEach(p=>{ const n=String(p.nome||'').trim();
+    if(n && !lista.some(c=>up(c.nome_peca)===up(n))) lista.push({nome_peca:n, setor_fabrica:p.setor_fabrica||''}); }));
+  lista.sort((a,b)=>String(a.nome_peca).localeCompare(String(b.nome_peca),'pt-BR'));
+  CATALOGO_IMP=lista; return lista;
+}
+function escI(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function mostrarPecasImp(){
+  const exp=document.querySelector('input[name=imp-tipo]:checked').value==='exp';
+  document.getElementById('imp-pecas-wrap').style.display=exp?'block':'none';
+}
+async function opcoesPecasImp(){
+  const cat=await catalogoImpressao();
+  const setor=(document.getElementById('imp-setor')||{}).value||'';
+  const up=x=>String(x||'').trim().toUpperCase();
+  const lista=cat.filter(p=>!setor || up(p.setor_fabrica)===up(setor));
+  const box=document.getElementById('imp-pecas-lista'); if(!box) return;
+  box.innerHTML = lista.length
+    ? `<label class="pc-op"><input type="checkbox" id="imp-pc-todas" ${PECAS_IMP_SEL?'':'checked'} onchange="marcarTodasImp(this.checked)"> <b>Todas as peças</b></label>`+
+      lista.map(p=>`<label class="pc-op"><input type="checkbox" class="imp-pc" value="${escI(p.nome_peca)}" ${(!PECAS_IMP_SEL||PECAS_IMP_SEL.has(p.nome_peca))?'checked':''} onchange="marcarPecaImp()"> ${escI(p.nome_peca)}${!setor&&p.setor_fabrica?' <small>· '+escI(p.setor_fabrica)+'</small>':''}</label>`).join('')
+    : '<div class="pc-vazio">Nenhuma peça do catálogo para este setor.</div>';
+  rotuloPecasImp();
+}
+function marcarTodasImp(v){ document.querySelectorAll('#imp-pecas-lista .imp-pc').forEach(c=>c.checked=v); PECAS_IMP_SEL = v ? null : new Set(); rotuloPecasImp(); }
+function marcarPecaImp(){
+  const cks=[...document.querySelectorAll('#imp-pecas-lista .imp-pc')], marc=cks.filter(c=>c.checked).map(c=>c.value);
+  PECAS_IMP_SEL = (marc.length===cks.length) ? null : new Set(marc);
+  const t=document.getElementById('imp-pc-todas'); if(t) t.checked=!PECAS_IMP_SEL;
+  rotuloPecasImp();
+}
+function rotuloPecasImp(){
+  const b=document.getElementById('imp-pecas-btn'); if(!b) return;
+  b.textContent = !PECAS_IMP_SEL ? 'Todas as peças' : (PECAS_IMP_SEL.size===0 ? 'Nenhuma peça marcada' : (PECAS_IMP_SEL.size===1 ? [...PECAS_IMP_SEL][0] : PECAS_IMP_SEL.size+' peças selecionadas'));
+}
+function trocarSetorImp(){ PECAS_IMP_SEL=null; opcoesPecasImp(); }
+function alternarListaPecasImp(){ const l=document.getElementById('imp-pecas-lista'); l.style.display = l.style.display==='block' ? 'none' : 'block'; }
+
 function imprimirA3(){
   const de=diaIso(document.getElementById('imp-de').value), ate=diaIso(document.getElementById('imp-ate').value);
   const erro=document.getElementById('imp-erro');
@@ -331,6 +407,8 @@ function imprimirA3(){
   if(ate<de){ erro.textContent='A data final é antes da inicial.'; return; }
   const explodido=document.querySelector('input[name=imp-tipo]:checked').value==='exp';
   const setor=document.getElementById('imp-setor').value;
+  const selPecas = explodido && PECAS_IMP_SEL ? new Set([...PECAS_IMP_SEL].map(x=>String(x).trim().toUpperCase())) : null;
+  if(selPecas && !selPecas.size){ erro.textContent='Marque ao menos uma peça (ou "Todas as peças").'; return; }
   document.getElementById('ov-imp').remove();
 
   // filtro de setor: cada módulo fica só com as peças daquele setor
@@ -346,7 +424,18 @@ function imprimirA3(){
     });
     return {...m, pecas};
   };
-  const base=MODULOS.map(filtrar).filter(m=>!S || m.pecas.length);
+  // filtro de peça (só no explodido): fica só a peça escolhida; a estrutura dela entra se também foi escolhida
+  const ehPeca=p=>selPecas.has(String(p.nome||'').trim().toUpperCase());
+  const filtrarPeca=m=>{
+    if(!selPecas) return m;
+    const pecas=[];
+    (m.pecas||[]).forEach(pc=>{
+      if(ehPeca(pc)) pecas.push({...pc, estrutura:(pc.estrutura&&ehPeca(pc.estrutura))?pc.estrutura:null});
+      else if(pc.estrutura && ehPeca(pc.estrutura)) pecas.push({...pc.estrutura, estrutura:null});
+    });
+    return {...m, pecas};
+  };
+  const base=MODULOS.map(filtrar).map(filtrarPeca).filter(m=>(!S && !selPecas) || m.pecas.length);
 
   // módulos que aparecem no período (na linha, ou com peça fabricada no período)
   const noPeriodo=m=>{
@@ -355,7 +444,7 @@ function imprimirA3(){
     return pecasDe(m).some(p=>{ const d=dia(p.data_fab); return d!=null && d>=de && d<=ate; });
   };
   const sel=base.filter(noPeriodo);
-  if(!sel.length){ alert('Nenhum módulo '+(S?'com peças de '+setor+' ':'')+'no período escolhido.'); return; }
+  if(!sel.length){ alert('Nenhum módulo '+(selPecas?'com as peças escolhidas ':S?'com peças de '+setor+' ':'')+'no período escolhido.'); return; }
 
   const antes={DIA, INI, FIM, MODULOS, ABERTOS:new Set(ABERTOS)};
   MODULOS=sel; INI=de; FIM=ate;
@@ -363,7 +452,8 @@ function imprimirA3(){
   const util=1500-parseInt(getComputedStyle(document.documentElement).getPropertyValue('--col'),10); // ~404 mm úteis
   DIA=Math.max(4,Math.min(40,Math.floor(util/(FIM-INI+1))));
   document.documentElement.style.setProperty('--dia',DIA+'px');
-  document.getElementById('info-impressao').textContent='Período '+fmt(de)+' a '+fmt(ate)+' · '+(S?'Setor: '+setor:'Todos os setores')+' · '+sel.length+' módulo(s) · '
+  document.getElementById('info-impressao').textContent='Período '+fmt(de)+' a '+fmt(ate)+' · '+(S?'Setor: '+setor:'Todos os setores')+' · '
+    +(selPecas?'Peças: '+(selPecas.size===1?[...PECAS_IMP_SEL][0]:selPecas.size+' selecionadas')+' · ':'')+sel.length+' módulo(s) · '
     +(explodido?'explodido com as peças':'só módulos')+' · impresso em '+new Date().toLocaleDateString('pt-BR')+' às '+new Date().toLocaleTimeString('pt-BR').slice(0,5);
   desenhar();
   const voltar=()=>{
