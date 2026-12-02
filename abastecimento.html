@@ -1198,9 +1198,19 @@ function baixarPaginasLista(){
 function imprimirPaginasLista(){
   const w=window.open('','_blank');
   if(!w){ alert('O navegador bloqueou a nova aba. Libere pop-ups para este site.'); return; }
+  // A página é uma imagem; por cima do QR code e do endereço (pág. 1) vai um link de verdade,
+  // para o PDF salvo ter área clicável. Coordenadas do desenho (794 x 1123) convertidas em mm.
+  const cod=window._codigoListaAtual, k=210/794, mm=v=>(v*k).toFixed(2)+'mm';
+  const QR=96, xQR=A4W-MARG-QR;
+  const links = cod ? `<a class="lk" href="${linkLista(cod)}" style="left:${mm(xQR-4)};top:${mm(12)};width:${mm(QR+8)};height:${mm(QR+20)}"></a>
+                       <a class="lk" href="${linkLista(cod)}" style="left:${mm(xQR-14-360)};top:${mm(90)};width:${mm(360)};height:${mm(32)}"></a>` : '';
   w.document.write(`<!DOCTYPE html><html><head><title>Lista de Transporte</title><style>
-    @page{size:A4 portrait;margin:0}body{margin:0}img{width:210mm;height:297mm;display:block;page-break-after:always}
-    img:last-child{page-break-after:auto}</style></head><body>${_paginasLista.map(u=>`<img src="${u}">`).join('')}
+    @page{size:A4 portrait;margin:0}body{margin:0}
+    .pg{position:relative;width:210mm;height:297mm;page-break-after:always;break-after:page;overflow:hidden}
+    .pg:last-child{page-break-after:auto;break-after:auto}
+    .pg img{width:210mm;height:297mm;display:block}
+    .lk{position:absolute;display:block;z-index:2}</style></head><body>
+    ${_paginasLista.map((u,i)=>`<div class="pg"><img src="${u}">${i===0?links:''}</div>`).join('')}
     <script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>`);
   w.document.close();
 }
