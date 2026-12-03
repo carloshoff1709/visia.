@@ -133,6 +133,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
         <div class="nome">Carga das formas</div>
         <div class="desc">Formas ocupadas por dia em cada ativo (Painel CAD, Piso CAD, Teto GRC). Mostra onde o plano não cabe. Impressão em A3.</div>
       </a>
+      <a class="card" data-mod="painel" href="painel.html">
+        <div class="top"><div class="ico" style="background:#FDEBEC;">📊</div><span class="arrow">→</span></div>
+        <div class="nome">Painel de produção</div>
+        <div class="desc">Status ao vivo por área: vencidas, risco de parada de linha, fila do dia, alertas de alteração do planejamento e programação para imprimir.</div>
+      </a>
     </div>
   </div>
 
@@ -206,13 +211,13 @@ async function apiI(params){
 // visualizador ⊂ apontador ⊂ administrador ⊂ master
 const PERMISSOES={
   // Visualizador: só Logística (visualiza)
-  visualizador:  ['abastecimento','gantt','carga'],
+  visualizador:  ['abastecimento','gantt','carga','painel'],
   // Apontador: Logística + Estoque (conferência e leitor)
-  apontador:     ['abastecimento','gantt','carga','conferencia','leitor'],
+  apontador:     ['abastecimento','gantt','carga','painel','conferencia','leitor'],
   // Administrador: tudo do Apontador + Cadastro + Setores
-  administrador: ['abastecimento','gantt','carga','conferencia','leitor','cadastro','setores'],
+  administrador: ['abastecimento','gantt','carga','painel','conferencia','leitor','cadastro','setores'],
   // Master: tudo
-  master:        ['abastecimento','gantt','carga','conferencia','leitor','cadastro','setores']
+  master:        ['abastecimento','gantt','carga','painel','conferencia','leitor','cadastro','setores']
 };
 function perfilPermite(mod){
   const perfil=(sessionStorage.getItem('visia_perfil')||'').toLowerCase().trim();

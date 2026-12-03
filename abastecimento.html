@@ -82,6 +82,11 @@ body{font-family:'Source Sans 3','Segoe UI',Arial,sans-serif;background:#F4F6F9;
 .modal label.rp-op{display:flex;gap:8px;align-items:center;padding:8px 12px;margin:0;font-size:14px;color:#1A2540;cursor:pointer;}
 .modal label.rp-op:hover{background:#F5F7FA;} .modal label.rp-op input{width:16px;height:16px;margin:0;padding:0;} .rp-op small{color:#9CA3AF;font-size:11px;}
 .rp-vazio{padding:10px 12px;font-size:12px;color:#9CA3AF;}
+.rel-fmt{display:flex;gap:8px;margin-bottom:16px;}
+.modal label.rel-f{flex:1;display:flex;gap:8px;align-items:flex-start;border:1px solid #D8DCE3;border-radius:8px;padding:9px 10px;margin:0;cursor:pointer;font-size:13px;color:#1A2540;}
+.modal label.rel-f input{width:16px;height:16px;margin:2px 0 0;padding:0;flex-shrink:0;}
+.modal label.rel-f small{display:block;font-size:11px;color:#6B7280;font-weight:400;margin-top:2px;}
+.modal label.rel-f:has(input:checked){border-color:#185FA5;background:#F3F8FD;}
 .modal .erro{color:#E24B4A;font-size:12px;text-align:center;min-height:16px;margin-top:8px;}
 .mbtns{display:flex;gap:8px;}
 .mbtns button{flex:1;padding:11px;border:none;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;}
@@ -120,6 +125,7 @@ body{font-family:'Source Sans 3','Segoe UI',Arial,sans-serif;background:#F4F6F9;
   <span id="user-lbl" style="font-size:11px;color:rgba(255,255,255,.7);"></span>
   <button id="ind-ultima" onclick="abrirListasTransporte()" style="background:#EF9F27;color:#1A2540;border:none;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:800;cursor:pointer;">📋 Listas de transporte</button>
   <button id="btn-relatorio" onclick="abrirRelatorio()" style="display:none;background:#fff;color:#1A2540;border:none;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:800;cursor:pointer;">📄 Gerar relatório</button>
+  <button onclick="abrirPainel()" style="background:#fff;color:#1A2540;border:none;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:800;cursor:pointer;" title="Painel de produção ao vivo da área">📊 Painel</button>
   <a class="nav-voltar" href="index.html">&larr; Menu</a>
 </div>
 
@@ -155,6 +161,8 @@ const URL='https://script.google.com/macros/s/AKfycbyRmbuI33AEe4LJObYZZ4WPujjc3f
 const PERFIS_SOLICITA=['solicitante','gestao_fluxo','todos','master'];
 let MODULOS=[];
 let FILTRO='todos';
+// atalho para o Painel de produção, já na área da aba aberta
+function abrirPainel(){ const a=(FILTRO&&FILTRO!=='todos')?String(FILTRO):''; location.href='painel.html'+(a?'?area='+encodeURIComponent(a):''); }
 let SEL={};
 let EXPANDIDOS=new Set(); // produtos com card expandido
 function toggleExpandir(idProd){
@@ -643,6 +651,103 @@ function atualizarRotuloPecasRel(){
 function trocarAreaRel(){ PECAS_REL_SEL=null; opcoesPecasRel(); }
 function alternarListaPecasRel(){ const l=document.getElementById('rel-pecas-lista'); l.style.display = l.style.display==='block' ? 'none' : 'block'; }
 
+function trocarFmtRel(){
+  const x=(document.querySelector('input[name=rel-fmt]:checked')||{}).value==='xlsx';
+  document.getElementById('rel-gerar').textContent = x ? 'Baixar Excel' : 'Gerar PDF';
+  document.getElementById('rel-dica').textContent = x ? 'Baixa um arquivo .xlsx (abre no Excel e no Google Planilhas), com filtros e a aba Resumo.'
+                                                      : 'Abre o relatório numa nova aba. Na janela de impressão, escolha "Salvar como PDF".';
+}
+/* ═══════════ RELATÓRIO EM EXCEL (.xlsx com formatação) ═══════════
+   Mesmos dados e filtros do PDF; 1 linha por peça, cabeçalho fixo, filtros e cores por estado. */
+const EXCELJS_URL='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+function carregarExcelJS(){
+  if(window.ExcelJS) return Promise.resolve();
+  return new Promise((res,rej)=>{ const sc=document.createElement('script'); sc.src=EXCELJS_URL; sc.onload=res; sc.onerror=()=>rej(new Error('ExcelJS')); document.head.appendChild(sc); });
+}
+function dataXls(br){ const m=String(br||'').match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/); return m?new Date(Date.UTC(+m[3],+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0))):null; }
+async function gerarExcelRelatorio(secoes, area, filtroTxt, quem, agora){
+  const st=document.getElementById('status'); if(st) st.textContent='Montando o Excel…';
+  try{ await carregarExcelJS(); }catch(_){ alert('Não foi possível carregar o gerador de Excel (sem internet?). Tente de novo ou use o PDF.'); if(st) st.textContent=''; return; }
+  const NAVY='FF1A2540', AZUL='FF185FA5', LINHA='FFE1E6EC', ZEBRA='FFF7F9FC', CINZA='FF6B7280';
+  const COR={'A produzir':['FFF1F2F4','FF4B5563'],'Produzida':['FFE8F6F0','FF158060'],'Entregue':['FFE6F1FB','FF0C447C'],'Atrasada':['FFFCEBEB','FFA32D2D'],'Excedente':['FFE5E7EB','FF374151']};
+  const borda={top:{style:'thin',color:{argb:LINHA}},bottom:{style:'thin',color:{argb:LINHA}},left:{style:'thin',color:{argb:LINHA}},right:{style:'thin',color:{argb:LINHA}}};
+  const wb=new ExcelJS.Workbook(); wb.creator='VISIA'; wb.created=new Date();
+
+  // ---- aba Peças ----
+  const COLS=[['Área',20],['ID produto',16],['Produto',24],['Célula',16],['Tipologia',10],['Entrada',11],['Saída',11],
+              ['Peça',30],['ID peça',22],['Serial',12],['Fabricação',12],['Estado',12],['Apontado em',17],['Apontado por',16],['Local / observação',32]];
+  const ws=wb.addWorksheet('Peças',{views:[{state:'frozen',ySplit:4,xSplit:0,showGridLines:false}],
+    pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.3,right:.3,top:.4,bottom:.4,header:.2,footer:.2}}});
+  ws.columns=COLS.map(c=>({width:c[1]}));
+  const n=COLS.length;
+  ws.mergeCells(1,1,1,n);
+  const t=ws.getCell(1,1); t.value='VISIA  ·  Relatório de produção por área';
+  t.font={bold:true,size:15,color:{argb:'FFFFFFFF'}}; t.fill={type:'pattern',pattern:'solid',fgColor:{argb:NAVY}}; t.alignment={vertical:'middle',indent:1};
+  ws.getRow(1).height=28;
+  ws.mergeCells(2,1,2,n);
+  const f=ws.getCell(2,1); f.value=filtroTxt+'   ·   Gerado em '+agora+' por '+quem;
+  f.font={size:9,color:{argb:CINZA}}; f.alignment={vertical:'middle',indent:1}; ws.getRow(2).height=18;
+  const cab=ws.getRow(4); cab.values=COLS.map(c=>c[0]); cab.height=22;
+  cab.eachCell(c=>{ c.font={bold:true,color:{argb:'FFFFFFFF'},size:10}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}};
+    c.alignment={vertical:'middle',horizontal:'center',wrapText:true}; c.border=borda; });
+  let r=5, zebra=false, ultimoMod=null;
+  secoes.forEach(sec=>sec.blocos.forEach(b=>{
+    if(ultimoMod!==sec.area+'|'+b.m.id_produto){ zebra=!zebra; ultimoMod=sec.area+'|'+b.m.id_produto; }  // faixa alterna por módulo
+    b.linhas.forEach(l=>{
+      const row=ws.getRow(r++);
+      row.values=[sec.area, b.m.id_produto, b.m.nome_produto||'', b.m.celula||'', b.m.tipologia||'', dataXls(b.m.data_entrada), dataXls(b.m.data_saida),
+        (l.sub?'↳ ':'')+l.nome, l.id, l.serial==='—'?'':l.serial, dataXls(l.fab), l.est, dataXls(l.aem), l.apor, l.obs==='—'?'':l.obs];
+      row.eachCell({includeEmpty:true},(c,i)=>{
+        c.border=borda; c.font={size:10,color:{argb:'FF1A2540'}}; c.alignment={vertical:'middle'};
+        if(zebra) c.fill={type:'pattern',pattern:'solid',fgColor:{argb:ZEBRA}};
+        if([6,7,11].includes(i)){ c.numFmt='dd/mm/yyyy'; c.alignment={vertical:'middle',horizontal:'center'}; }
+        if(i===13){ c.numFmt='dd/mm/yyyy hh:mm'; c.alignment={vertical:'middle',horizontal:'center'}; }
+        if([5,10].includes(i)) c.alignment={vertical:'middle',horizontal:'center'};
+        if(i===2||i===9) c.font={size:10,bold:true,color:{argb:'FF1A2540'}};
+        if(i===8 && l.sub) c.font={size:10,italic:true,color:{argb:CINZA}};
+        if(i===15) c.font={size:9,color:{argb:CINZA}};
+      });
+      const ce=row.getCell(12), cc=COR[l.est]||COR['A produzir'];
+      ce.fill={type:'pattern',pattern:'solid',fgColor:{argb:cc[0]}}; ce.font={size:10,bold:true,color:{argb:cc[1]}}; ce.alignment={vertical:'middle',horizontal:'center'};
+    });
+  }));
+  if(r===5){ ws.getCell(5,1).value='Nenhuma peça no filtro escolhido.'; ws.getCell(5,1).font={italic:true,color:{argb:CINZA}}; r=6; }
+  ws.autoFilter={from:{row:4,column:1},to:{row:Math.max(5,r-1),column:n}};
+  ws.headerFooter.oddFooter='&LVISIA Construção Modular&RPágina &P de &N';
+  ws.pageSetup.printTitlesRow='4:4';
+
+  // ---- aba Resumo ----
+  const rs=wb.addWorksheet('Resumo',{views:[{showGridLines:false}]});
+  const RC=[['Área',26],['Módulos',10],['Peças',10],['A produzir',12],['Produzidas',12],['Entregues',12],['Atrasadas',12],['Excedentes',12]];
+  rs.columns=RC.map(c=>({width:c[1]}));
+  rs.mergeCells(1,1,1,RC.length); const rt=rs.getCell(1,1); rt.value='Resumo por área';
+  rt.font={bold:true,size:14,color:{argb:'FFFFFFFF'}}; rt.fill={type:'pattern',pattern:'solid',fgColor:{argb:NAVY}}; rt.alignment={vertical:'middle',indent:1}; rs.getRow(1).height=26;
+  rs.mergeCells(2,1,2,RC.length); rs.getCell(2,1).value=filtroTxt; rs.getCell(2,1).font={size:9,color:{argb:CINZA}};
+  const rh=rs.getRow(4); rh.values=RC.map(c=>c[0]); rh.height=20;
+  rh.eachCell(c=>{ c.font={bold:true,color:{argb:'FFFFFFFF'}}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}}; c.alignment={horizontal:'center',vertical:'middle'}; c.border=borda; });
+  let k=5;
+  secoes.forEach(x=>{ const R0=x.resumo, row=rs.getRow(k++);
+    row.values=[x.area,R0.modulos,R0.pecas,R0.aprod,R0.prod,R0.entr,R0.atr,R0.exc];
+    row.eachCell({includeEmpty:true},(c,i)=>{ c.border=borda; c.alignment={horizontal:i===1?'left':'center',vertical:'middle'}; });
+    if(R0.atr) row.getCell(7).font={bold:true,color:{argb:'FFA32D2D'}};
+  });
+  if(secoes.length>1){ const row=rs.getRow(k);
+    row.values=['Total','',{formula:`SUM(C5:C${k-1})`},{formula:`SUM(D5:D${k-1})`},{formula:`SUM(E5:E${k-1})`},{formula:`SUM(F5:F${k-1})`},{formula:`SUM(G5:G${k-1})`},{formula:`SUM(H5:H${k-1})`}];
+    row.eachCell({includeEmpty:true},(c,i)=>{ c.font={bold:true}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF5F7FA'}}; c.border=borda; c.alignment={horizontal:i===1?'left':'center'}; });
+  }
+  rs.getCell(k+2,1).value='Atrasada = data de fabricação vencida e peça ainda não produzida.'; rs.getCell(k+2,1).font={size:9,italic:true,color:{argb:CINZA}};
+  wb.views=[{activeTab:0}];
+
+  const buf=await wb.xlsx.writeBuffer();
+  const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const hj=new Date(), nome='Relatorio_producao_'+(area==='__todas'?'todas':area.replace(/[^\w]+/g,'_'))+'_'+hj.getFullYear()+String(hj.getMonth()+1).padStart(2,'0')+String(hj.getDate()).padStart(2,'0')+'.xlsx';
+  const a=document.createElement('a'); a.href=URL_OBJ.createObjectURL(blob); a.download=nome; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL_OBJ.revokeObjectURL(a.href); a.remove(); },1500);
+  if(st) st.textContent='';
+  window.__ultimoXlsx=buf;
+}
+const URL_OBJ=window.URL;   // 'URL' nesta página é o endereço do script
+
 async function abrirRelatorio(){
   if(!ehGestor()){ alert('Relatório disponível só para os perfis master e administrador.'); return; }
   await catalogoRelatorio();
@@ -666,12 +771,17 @@ async function abrirRelatorio(){
       <div style="flex:1;"><label>até</label><input id="rel-ate" type="date"></div>
     </div>
     <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:#374151;margin-bottom:6px;"><input id="rel-entregues" type="checkbox" checked style="width:auto;margin:0;"> Incluir peças já entregues</label>
-    <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:#374151;margin-bottom:16px;"><input id="rel-exc" type="checkbox" checked style="width:auto;margin:0;"> Mostrar excedentes</label>
+    <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:#374151;margin-bottom:12px;"><input id="rel-exc" type="checkbox" checked style="width:auto;margin:0;"> Mostrar excedentes</label>
+    <label>Formato</label>
+    <div class="rel-fmt">
+      <label class="rel-f"><input type="radio" name="rel-fmt" value="pdf" checked onchange="trocarFmtRel()"><span><b>📄 PDF</b><small>Padrão atual, por área e módulo</small></span></label>
+      <label class="rel-f"><input type="radio" name="rel-fmt" value="xlsx" onchange="trocarFmtRel()"><span><b>📊 Excel</b><small>Planilha com filtros, 1 linha por peça</small></span></label>
+    </div>
     <div class="mbtns">
       <button class="mb-cancel" onclick="fecharOv('ov-rel')">Cancelar</button>
-      <button class="mb-ok" onclick="gerarRelatorio()">Gerar PDF</button>
+      <button class="mb-ok" id="rel-gerar" onclick="gerarRelatorio()">Gerar PDF</button>
     </div>
-    <p style="font-size:11px;color:#9CA3AF;margin:10px 0 0;text-align:left;">Abre o relatório numa nova aba. Na janela de impressão, escolha "Salvar como PDF".</p>
+    <p id="rel-dica" style="font-size:11px;color:#9CA3AF;margin:10px 0 0;text-align:left;">Abre o relatório numa nova aba. Na janela de impressão, escolha "Salvar como PDF".</p>
   </div>`;
   document.body.appendChild(ov);
   opcoesPecasRel();
@@ -690,6 +800,7 @@ function gerarRelatorio(){
   const filtroPecas=PECAS_REL_SEL ? new Set(PECAS_REL_SEL) : null;   // null = todas
   if(filtroPecas && filtroPecas.size===0){ alert('Marque ao menos uma peça.'); return; }
   const pecaOk=nome=>!filtroPecas || filtroPecas.has(String(nome||'').trim());
+  const fmtRel=(document.querySelector('input[name=rel-fmt]:checked')||{}).value||'pdf';
   fecharOv('ov-rel');
   const isoDia=iso=>{ if(!iso) return null; const p=iso.split('-'); return Date.UTC(+p[0],+p[1]-1,+p[2])/86400000; };
   const dDe=isoDia(de), dAte=isoDia(ate);
@@ -717,7 +828,8 @@ function gerarRelatorio(){
     if(!comEntregues && est==='Entregue') return null;
     if(!comExc && est==='Excedente') return null;
     return { sub, nome: pc.nome||formatarId(pc.id,'').principal, id: pc.id, serial: String(pc.serial||'').trim()||'—', fab: pc.data_fab||'—', est,
-             apont: pc.apontado_em ? (pc.apontado_em+(pc.apontado_por?' · '+pc.apontado_por:'')) : '—', obs: obs(pc,est,viraTxt) };
+             apont: pc.apontado_em ? (pc.apontado_em+(pc.apontado_por?' · '+pc.apontado_por:'')) : '—', obs: obs(pc,est,viraTxt),
+             aem: pc.apontado_em||'', apor: pc.apontado_por||'' };
   }
   // explode por área: módulo → peças da área (+ estrutura vinculada sob a peça)
   const secoes=areas.map(a=>{
@@ -746,6 +858,7 @@ function gerarRelatorio(){
   const quem=(sessionStorage.getItem('visia_nome')||sessionStorage.getItem('visia_user')||'-')+' ('+(sessionStorage.getItem('visia_perfil')||'')+')';
   const agora=new Date().toLocaleDateString('pt-BR')+' às '+new Date().toLocaleTimeString('pt-BR').slice(0,5);
   const filtroTxt=(area==='__todas'?'Área: todas (em sequência)':'Área: '+area)+(filtroPecas?' · Peças: '+[...filtroPecas].join(', '):'')+(de||ate?' · Entrada na linha: '+(de?brData(de):'início')+' a '+(ate?brData(ate):'fim'):' · Todos os módulos em aberto');
+  if(fmtRel==='xlsx'){ gerarExcelRelatorio(secoes, area, filtroTxt, quem, agora); return; }
   const COR={'A produzir':['#F1F2F4','#4B5563'],'Produzida':['#E8F6F0','#158060'],'Entregue':['#E6F1FB','#0C447C'],'Atrasada':['#FCEBEB','#A32D2D'],'Excedente':['#E5E7EB','#374151']};
   const tab=ls=>`<table class="t"><thead><tr><th style="width:20%">Peça</th><th style="width:12%">ID</th><th style="width:9%">Serial</th><th style="width:10%">Fabricação</th><th style="width:10%">Estado</th><th style="width:17%">Apontado em</th><th>Local / observação</th></tr></thead><tbody>${
     ls.map(l=>`<tr><td class="${l.sub?'sub':''}">${l.sub?'↳ ':''}${relEsc(l.nome)}</td><td>${relEsc(l.id)}</td><td>${relEsc(l.serial)}</td><td>${relEsc(l.fab)}</td><td style="background:${COR[l.est][0]};color:${COR[l.est][1]};font-weight:700">${l.est}</td><td>${relEsc(l.apont)}</td><td class="obs">${relEsc(l.obs)}</td></tr>`).join('')}</tbody></table>`;

@@ -3,7 +3,7 @@
    Apps Script (dados sempre atuais). Só serve para tornar o app instalável
    e dar um fallback básico offline das telas já visitadas. */
 
-const CACHE = 'visia-v10';
+const CACHE = 'visia-v11';
 const ESSENCIAIS = [
   'index.html',
   'conferencia.html',
@@ -13,6 +13,7 @@ const ESSENCIAIS = [
   'gantt.html',
   'carga.html',
   'lista.html',
+  'painel.html',
   'setores.html',
   'manifest.json'
 ];
