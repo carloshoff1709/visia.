@@ -40,6 +40,11 @@
   .ovd .cx h2{font-size:17px;margin-bottom:2px;display:flex;align-items:center;gap:10px;} .ovd .cx h2 span{flex:1;}
   .ovd .cx .sub{font-size:12px;color:var(--suave);margin-bottom:10px;}
   .ovd table td{font-size:12.5px;} .ovd .mods td{vertical-align:top;}
+  button.pill{border:none;cursor:pointer;font-family:inherit;} button.pill:hover{outline:2px solid var(--azul);outline-offset:1px;}
+  .apt{max-width:420px !important;} .apt .grp{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px;}
+  .apt .op{flex:1;min-width:90px;padding:9px 6px;border:1px solid #D8DCE3;background:#EEF0F4;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;color:#1A2540;}
+  .apt .op.on{background:var(--verde);border-color:var(--verde);color:#fff;} .apt .op.pos.on{background:var(--azul);border-color:var(--azul);}
+  .apt .rot2{font-size:11.5px;color:var(--suave);font-weight:600;}
   @keyframes pisca{0%,100%{box-shadow:0 0 0 0 rgba(226,75,74,0);}50%{box-shadow:0 0 0 5px rgba(226,75,74,.28);}}
   .bar{height:7px;background:#EEF1F5;border-radius:4px;margin-top:6px;overflow:hidden;} .bar span{display:block;height:100%;}
   .col{display:flex;flex-direction:column;gap:14px;min-width:0;}
@@ -233,7 +238,7 @@ function pecasTodas(){
     (m.pecas||[]).forEach(pc=>{
       [[pc,false],[pc.estrutura,true]].forEach(([x,estr])=>{
         if(!x||!x.id) return;
-        out.push({ id:x.id, curto:idCurto(x.id,m.id_produto), nome:x.nome||'', area:x.setor_fabrica||'', fab:dia(x.data_fab), estado:x.estado,
+        out.push({ id:x.id, linha:x.linha||null, curto:idCurto(x.id,m.id_produto), nome:x.nome||'', area:x.setor_fabrica||'', fab:dia(x.data_fab), estado:x.estado,
           exc:!!x.excedente, feita:x.estado!=='a_produzir', entregue:x.estado==='entregue', estr, serial:x.serial||'',
           produzido_em:x.produzido_em||'', apontado_em:x.apontado_em||'', destino: estr?(x.destino||x.setor_atual||''):(m.celula||''),
           m, ent, sai });
@@ -391,7 +396,7 @@ function desenharFila(){
     if(p.sit.k!==ult){ ult=p.sit.k; h+=`<tr class="blk"><td colspan="6" style="background:${cores[ult]}">${nomes[ult]} · ${cont[ult]}</td></tr>`; }
     h+=`<tr><td>${i+1}</td><td><b>${esc(p.curto)}</b> ${esc(p.nome)}${!AREA?` <span class="pill pz">${esc(p.area)}</span>`:''}</td>
       <td>${esc(p.m.id_produto)} <span style="color:var(--suave);font-size:11px">(entra ${p.ent==null?'—':p.ent===hojeDia()?'HOJE':fmt(p.ent)})</span></td>
-      <td>${fmt(p.fab)}</td><td><span class="pill ${p.sit.cls}">${p.sit.txt}</span></td><td>${esc(forma[up(p.m.id_produto)+'|'+up(p.nome)]||'—')}</td></tr>`;
+      <td>${fmt(p.fab)}</td><td>${pillSit(p,p.sit)}</td><td>${esc(forma[up(p.m.id_produto)+'|'+up(p.nome)]||'—')}</td></tr>`;
   });
   h+='</table>';
   if(f.length>lim) h+=`<button class="mais" onclick="VER_TODA_FILA=true;desenharFila()">Ver todas as ${f.length} peças</button>`;
@@ -485,6 +490,64 @@ function renderMontagem(){
     <div style="font-size:11px;color:var(--suave);margin-top:6px">Módulos na linha por dia (entrada até saída). Vermelho = entra módulo com peça ainda não produzida.</div>`;
 }
 
+/* ---------- apontar direto do painel: clique na situação da peça ---------- */
+const APT={}; let _apt=null;
+function podeApontar(){ const pf=(sessionStorage.getItem('visia_perfil')||'').toLowerCase(); return !!sessionStorage.getItem('visia_user') && !/^visualizador$/.test(pf.trim()); }
+function pillSit(p, x){   // situação clicável quando a peça ainda não foi produzida
+  if(p.feita || !podeApontar()) return `<span class="pill ${x.cls}">${x.txt}</span>`;
+  const k=p.id+'|'+(p.linha||''); APT[k]=p;
+  return `<button class="pill ${x.cls}" title="Clique para apontar esta peça como produzida" onclick="abrirApontar('${esc(k).replace(/'/g,"\\'")}')">${x.txt} ✎</button>`;
+}
+function abrirApontar(k){
+  const p=APT[k]; if(!p) return;
+  const setores=[...SETORES, ...MONTAGENS];
+  _apt={p, setor: setores.find(x=>up(x)===up(p.area)) || '', pos:''};
+  let o=document.getElementById('ov-apt'); if(o) o.remove();
+  o=document.createElement('div'); o.id='ov-apt'; o.className='ovd'; o.style.zIndex=60;
+  o.addEventListener('click',ev=>{ if(ev.target===o) o.remove(); });
+  o.innerHTML=`<div class="cx apt"><h2><span>✅ Apontar peça produzida</span><button class="bt" onclick="document.getElementById('ov-apt').remove()">✕</button></h2>
+    <div class="sub"><b style="color:#1A2540">${esc(p.curto)}</b> ${esc(p.nome)} · ${esc(p.m.id_produto)} · fab ${fmt(p.fab)}</div>
+    <div class="rot2">Onde a peça está guardada?</div>
+    <div class="grp" id="apt-set">${setores.map(x=>`<button class="op ${up(x)===up(_apt.setor)?'on':''}" onclick="aptSetor(this,'${esc(x).replace(/'/g,"\\'")}')">${esc(x)}</button>`).join('')}</div>
+    <div id="apt-pos-w" style="display:${MONTAGENS.some(x=>up(x)===up(_apt.setor))?'block':'none'}"><div class="rot2">Local na montagem:</div>
+      <div class="grp">${['1','2','3','4','5','Buffer Teto','Buffer Piso'].map(n=>`<button class="op pos" onclick="aptPos(this,'${n}')">${n}</button>`).join('')}</div></div>
+    <div style="display:flex;gap:8px;margin-top:4px"><button class="bt" style="flex:1;padding:10px" onclick="document.getElementById('ov-apt').remove()">Cancelar</button>
+      <button class="bt pri" id="apt-ok" style="flex:2;padding:10px;background:var(--verde);border-color:var(--verde)" onclick="confirmarApontar()">Confirmar produzida</button></div></div>`;
+  document.body.appendChild(o);
+}
+// alguém apontou antes: não mexe em nada e manda revisar na Conferência de Peças
+function avisoJaApontada(p, r){
+  const o=document.createElement('div'); o.id='ov-ja'; o.className='ovd'; o.style.zIndex=61;
+  o.addEventListener('click',ev=>{ if(ev.target===o) o.remove(); });
+  const onde=[r.setor, r.posicao?'local '+r.posicao:''].filter(Boolean).join(' · ');
+  o.innerHTML=`<div class="cx apt"><h2><span>⚠ Peça já apontada</span></h2>
+    <div style="background:#FFF7E6;border:1px solid #F2B807;border-radius:8px;padding:10px 12px;font-size:13px;color:#92400E;margin:6px 0 12px">
+      <b>${esc(p.curto)}</b> ${esc(p.nome)} (${esc(p.m.id_produto)}) já estava apontada como disponível${r.apontado_em?' em <b>'+esc(r.apontado_em)+'</b>':''}${r.apontado_por?' por <b>'+esc(r.apontado_por)+'</b>':''}${onde?' — '+esc(onde):''}.<br>
+      Nada foi alterado. Se o apontamento estiver errado, revise na <b>Conferência de Peças</b>.</div>
+    <div style="display:flex;gap:8px"><button class="bt" style="flex:1;padding:10px" onclick="document.getElementById('ov-ja').remove()">Ok</button>
+      <a class="bt pri" style="flex:2;padding:10px;text-align:center;text-decoration:none" href="conferencia.html?busca=${encodeURIComponent(p.curto)}">Revisar na Conferência de Peças</a></div></div>`;
+  document.body.appendChild(o);
+}
+function aptSetor(b,x){ _apt.setor=x; _apt.pos=''; b.parentNode.querySelectorAll('.op').forEach(e=>e.classList.remove('on')); b.classList.add('on');
+  document.getElementById('apt-pos-w').style.display = MONTAGENS.some(m=>up(m)===up(x)) ? 'block' : 'none';
+  document.querySelectorAll('#apt-pos-w .op').forEach(e=>e.classList.remove('on')); }
+function aptPos(b,n){ _apt.pos=n; b.parentNode.querySelectorAll('.op').forEach(e=>e.classList.remove('on')); b.classList.add('on'); }
+async function confirmarApontar(){
+  if(!_apt||!_apt.setor){ alert('Escolha onde a peça está.'); return; }
+  const p=_apt.p, bt=document.getElementById('apt-ok'); bt.disabled=true; bt.textContent='Salvando…';
+  let q='action=alternar_peca&para=Disponivel&usuario='+encodeURIComponent(sessionStorage.getItem('visia_user')||'')+'&id_peca='+encodeURIComponent(p.id)+'&setor='+encodeURIComponent(_apt.setor);
+  if(p.linha) q+='&linha='+p.linha; if(_apt.pos) q+='&posicao='+encodeURIComponent(_apt.pos);
+  const r=await api(q);
+  if(!r||!r.ok){ bt.disabled=false; bt.textContent='Confirmar produzida'; alert('Não foi possível apontar: '+((r&&r.erro)||'sem conexão')+'.'); return; }
+  document.getElementById('ov-apt').remove();
+  if(r.ja_estava) avisoJaApontada(p, r);
+  // atualiza na hora; a próxima leitura (1 min) confirma com a planilha
+  MODS.forEach(m=>(m.pecas||[]).forEach(pc=>[pc,pc.estrutura].forEach(x=>{ if(x&&x.id===p.id&&(!p.linha||x.linha===p.linha)){ x.estado='produzida'; x.produzido_em=x.produzido_em||new Date().toLocaleDateString('pt-BR')+' '+new Date().toLocaleTimeString('pt-BR').slice(0,5); } })));
+  render();
+  if(!r.ja_estava){ const v=document.getElementById('vivo'); v.textContent='✓ '+p.curto+' apontada como produzida'; setTimeout(()=>marcarVivo(true),4000); }
+  setTimeout(()=>carregar(false),2500);
+}
+
 /* ---------- detalhe dos indicadores (clique no card) ---------- */
 function detalheKpi(k){ KPI_ABERTO=k; desenharDetalhe(); }
 function fecharDetalhe(){ KPI_ABERTO=''; const o=document.getElementById('ov-det'); if(o) o.remove(); }
@@ -501,7 +564,7 @@ function desenharDetalhe(){
           sit = !p.feita ? '<span class="pill pr">NÃO FEITA</span>' : (pd!=null&&pd<=p.fab) ? '<span class="pill pg">NO PRAZO</span>' : `<span class="pill py">COM ATRASO${pd!=null?' '+(pd-p.fab)+'d':''}</span>`; }
         else if(p.feita&&!p.entregue&&d.transp) sit='<span class="pill pb">A TRANSPORTAR</span>';
         else if(p.feita) sit='<span class="pill pg">✓ PRODUZIDA</span>';
-        else { const x=situacao(p); sit=`<span class="pill ${x.cls}">${x.txt}</span>`; }
+        else { sit=pillSit(p, situacao(p)); }
         const ult = d.transp ? esc(p.m.celula||'—') : d.cumpr ? esc(p.produzido_em||p.apontado_em||'—') : esc(forma[up(p.m.id_produto)+'|'+up(p.nome)]||'—');
         return `<tr><td>${i+1}</td><td><b>${esc(p.curto)}</b> ${esc(p.nome)}</td><td>${esc(p.area)}</td><td>${esc(p.m.id_produto)}</td><td>${p.ent==null?'—':p.ent===h?'HOJE':fmt(p.ent)}</td><td>${fmt(p.fab)}</td><td>${sit}</td><td>${ult}</td></tr>`;
       }).join('')}</table></div>`;
@@ -513,7 +576,7 @@ function desenharDetalhe(){
         const falta = g.semPecas ? '<b style="color:#A32D2D">peças ainda não liberadas no planejamento</b>'+(g.ok===false?' (módulo sem OK)':'')
           : !base.length ? '— tudo pronto ✓'
           : base.sort((a,b)=>(a.fab??9e9)-(b.fab??9e9)).map(p=>{ const x=p.feita?{cls:'pb',txt:'A TRANSPORTAR'}:p.fab==null?{cls:'pz',txt:'sem data'}:situacao(p);
-              return `<div style="margin:2px 0"><b>${esc(p.curto)}</b> ${esc(p.nome)} · ${esc(p.area)} · fab ${fmt(p.fab)} <span class="pill ${x.cls}">${x.txt}</span></div>`; }).join('');
+              return `<div style="margin:2px 0"><b>${esc(p.curto)}</b> ${esc(p.nome)} · ${esc(p.area)} · fab ${fmt(p.fab)} ${pillSit(p,x)}</div>`; }).join('');
         return `<tr><td><b>${esc(g.m.id_produto)}</b><br><span style="color:var(--suave);font-size:11.5px">${esc(g.m.nome_produto||'')}</span></td><td>${esc(g.m.celula||'—')}</td>
           <td>${g.ent==null?'—':g.ent===h?'<span class="pill pr">HOJE</span>':g.ent<h?fmt(g.ent)+' <span class="pill pb">na linha</span>':fmt(g.ent)}</td>${d.mont?`<td>${fmt(g.sai)}</td>`:''}
           <td style="white-space:nowrap">${prontas}/${g.ps.length}</td><td>${falta}</td></tr>`;

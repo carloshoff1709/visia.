@@ -458,6 +458,7 @@ function previaEtiqueta(linha){
 function fecharQR(){ const m=document.getElementById('modal-qr'); if(m) m.remove(); }
 
 function aoLogar(){ carregar(); }
+(function(){ const b=new URLSearchParams(location.search).get('busca'); if(b) document.getElementById('busca').value=b; })();   // vindo do painel
 checarLogin();
 aplicarPermissaoEtiquetas();
 carregarSetoresConfig();
