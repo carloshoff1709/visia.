@@ -111,11 +111,10 @@
   <span class="esp"></span>
   <span class="rot">Período:</span>
   <select id="periodo" onchange="trocarPeriodo()">
-    <option value="hoje">Hoje</option>
-    <option value="3">3 dias</option>
-    <option value="7" selected>7 dias</option>
-    <option value="per">Período (de–até)</option>
+    <option value="7" selected>Semana (7 dias)</option>
+    <option value="30">Mês (30 dias)</option>
     <option value="tudo">Todo o planejamento</option>
+    <option value="per">Período (de–até)</option>
   </select>
   <span id="per-datas" style="display:none;">
     <input type="date" id="per-de" onchange="render()"> <input type="date" id="per-ate" onchange="render()">
@@ -252,6 +251,7 @@ function daArea(p){ if(!AREA) return true; if(ehMont()) return up(p.m.celula)===
 /* ---------- período ---------- */
 function trocarPeriodo(){
   const v=document.getElementById('periodo').value;
+  try{ localStorage.setItem('visia_painel_periodo',v); }catch(_){}
   document.getElementById('per-datas').style.display = v==='per'?'inline':'none';
   if(v==='per'){
     const h=hojeDia();
@@ -263,9 +263,8 @@ function trocarPeriodo(){
 /* devolve {de, ate, txt}: ate=null = sem limite; vencidas sempre entram (salvo período que começa no futuro) */
 function janela(){
   const v=document.getElementById('periodo').value, h=hojeDia();
-  if(v==='hoje') return {de:null, ate:h, txt:'Hoje (com as vencidas)'};
-  if(v==='3') return {de:null, ate:h+2, txt:'3 dias (com as vencidas)'};
-  if(v==='7') return {de:null, ate:h+6, txt:'7 dias (com as vencidas)'};
+  if(v==='7') return {de:null, ate:h+6, txt:'Semana — 7 dias (com as vencidas)'};
+  if(v==='30') return {de:null, ate:h+29, txt:'Mês — 30 dias (com as vencidas)'};
   if(v==='tudo') return {de:null, ate:null, txt:'Todo o planejamento'};
   const de=diaIso(document.getElementById('per-de').value), ate=diaIso(document.getElementById('per-ate').value);
   return {de:(de!=null&&de>h)?de:null, ate, txt:'Período '+fmt(de)+' a '+fmt(ate)+(de!=null&&de<=h?' (com as vencidas)':'')};
@@ -367,7 +366,7 @@ function desenharEntradas(todas, h, am, lim2){
     if(g.ent<h) return pend;                                    // já na linha: só se ainda falta peça
     return J.ate==null || g.ent<=Math.max(J.ate, lim2);
   }).sort((a,b)=>(a.ent??9e9)-(b.ent??9e9) || String(a.m.id_produto).localeCompare(String(b.m.id_produto)));
-  const tot=lin.length; lin=lin.slice(0,14);
+  const tot=lin.length;
   if(!lin.length){ document.getElementById('entradas').innerHTML='<div class="vazio">Nenhum módulo com peças '+(AREA?'de '+esc(AREA)+' ':'')+'pendentes neste período.</div>'; return; }
   document.getElementById('entradas').innerHTML=`<table><tr><th></th><th>Módulo</th><th>Célula</th><th>Entrada</th><th>Faltam</th><th>Peças prontas</th><th>Pendências</th></tr>${
     lin.map(g=>{
@@ -445,8 +444,8 @@ function renderMontagem(){
     if(g.ent<h) return (g.sai==null||g.sai>=h) || g.ps.some(p=>!p.entregue);              // na linha
     return J.ate==null || g.ent<=Math.max(J.ate, lim2);
   });
-  const tot=lin.length; lin=lin.slice(0,16);
-  document.getElementById('t-ent').textContent='Módulos da '+AREA+' — entrada na linha e abastecimento';
+  const tot=lin.length;
+  document.getElementById('t-ent').textContent='Módulos da '+AREA+' — entrada na linha e abastecimento ('+tot+')';
   document.getElementById('entradas').innerHTML = !lin.length ? '<div class="vazio">Nenhum módulo da '+esc(AREA)+' neste período.</div>' :
     `<table><tr><th></th><th>Módulo</th><th>Tip.</th><th>Entrada</th><th>Saída</th><th>Faltam</th><th>Peças na linha</th><th>Pendências</th></tr>${lin.map(g=>{
       const n=g.ps.length, chegou=g.ps.filter(p=>p.entregue).length, pct=n?Math.round(chegou/n*100):0;
@@ -460,7 +459,7 @@ function renderMontagem(){
         : (()=>{ const k=uteisEntre(h,g.ent); return `<span class="pill ${g.ent<=lim2?'pr':k<=3?'py':'pz'}">${k>1?k+' dias úteis':'1 dia útil'}</span>`; })();
       return `<tr><td><span class="s ${cor}"></span></td><td><b>${esc(g.id)}</b> · ${esc(g.nome||'')}</td><td>${esc(g.tip||'—')}</td><td>${fmt(g.ent)}</td><td>${fmt(g.sai)}</td><td>${falt}</td>
         <td style="white-space:nowrap"><span class="mini"><span style="width:${pct}%;background:${cor==='r'?'var(--vermelho)':cor==='y'?'var(--amarelo)':'var(--verde)'}"></span></span>${chegou}/${n}</td><td class="pend">${pend}</td></tr>`;
-    }).join('')}</table>${tot>lin.length?`<div class="vazio">+${tot-lin.length} módulo(s) mais adiante.</div>`:''}`;
+    }).join('')}</table>`;
   // fila de abastecimento
   document.getElementById('t-fila').textContent='Fila de abastecimento da '+AREA+' — o que falta chegar na linha';
   const f=filaPendente(), el=document.getElementById('fila');
@@ -734,6 +733,7 @@ function modoTV(){
   try{ if(document.body.classList.contains('tv')) document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); else document.fullscreenElement&&document.exitFullscreen(); }catch(_){}
 }
 
+try{ const pv=localStorage.getItem('visia_painel_periodo'); if(pv && ['7','30','tudo'].includes(pv)) document.getElementById('periodo').value=pv; }catch(_){}
 carregar(true);
 setInterval(()=>{ if(!document.hidden) carregar(false); }, 60000);   // ao vivo: atualiza a cada minuto
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden && MODS.length) carregar(false); });
