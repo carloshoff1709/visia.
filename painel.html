@@ -106,6 +106,9 @@
   .menu .op button{display:block;width:100%;text-align:left;padding:8px 14px;border:none;background:none;font-size:13px;cursor:pointer;color:#1A2540;font-family:inherit;}
   .menu .op button:hover{background:#F5F7FA;}
   .menu .op small{display:block;color:var(--suave);font-size:11px;}
+  .alscroll{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scroll-snap-type:y proximity;}
+  .alscroll .al{scroll-snap-align:start;} .alscroll::-webkit-scrollbar{width:6px;} .alscroll::-webkit-scrollbar-thumb{background:#D3D8E0;border-radius:3px;}
+  .alhint{font-size:11px;color:var(--suave);text-align:center;padding:6px 0 0;border-top:1px solid #F0F2F5;}
   .al{display:flex;gap:10px;padding:9px 2px;border-bottom:1px solid #F0F2F5;align-items:flex-start;}
   .al .ic{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
   .al .t{flex:1;font-size:12.5px;min-width:0;} .al .t b{font-size:13px;}
@@ -850,8 +853,8 @@ function desenharAlertas(){
     : `<small>${novos.length} aguardando ciente do supervisor</small>`;
   const el=document.getElementById('alertas');
   if(!lista.length){ el.innerHTML='<div class="vazio">Nenhuma alteração no planejamento nos últimos 14 dias'+(AREA?' para '+esc(AREA):'')+'.</div>'; return; }
-  const lim=VER_TODOS_AL?lista.length:8;
-  el.innerHTML=lista.slice(0,lim).map(a=>{
+  const rolo=el.querySelector('.alscroll'), topo=rolo?rolo.scrollTop:0;   // mantém a posição ao atualizar
+  el.innerHTML='<div class="alscroll">'+lista.map(a=>{
     const t=TIPOS[a.tipo]||['ℹ️','#EEF0F4',a.tipo];
     const cong=/congelado/i.test(a.msg||'');
     let titulo=t[2];
@@ -864,7 +867,10 @@ function desenharAlertas(){
       <div class="t"><b>${esc(titulo)}</b> ${cong?'<span class="pill pr">horizonte congelado</span>':a.sev==='alta'?'<span class="pill pr">crítico</span>':''}
       <div>${det}${a.ciente_por?' · ciente: '+esc(a.ciente_por)+' '+esc(a.ciente_em):''}</div></div>
       ${a.ciente_por?'':possoCiente(a)?`<button class="bt" onclick="darCiente([${a.linha}])">✓ Ciente</button>`:`<small style="color:#9CA3AF;font-size:10.5px;white-space:nowrap;text-align:right">aguarda supervisor<br>${esc(respDe(a)||'—')}</small>`}</div>`;
-  }).join('')+(lista.length>lim?`<button class="mais" onclick="VER_TODOS_AL=true;desenharAlertas()">Ver os ${lista.length} alertas</button>`:'');
+  }).join('')+'</div>'+(lista.length>3?`<div class="alhint">↕ deslize para ver os outros ${lista.length-3} alerta(s)</div>`:'');
+  const box=el.querySelector('.alscroll'), its=[...box.querySelectorAll('.al')].slice(0,3);
+  box.style.maxHeight = lista.length>3 ? its.reduce((t,x)=>t+x.offsetHeight,0)+2+'px' : 'none';
+  box.scrollTop=topo;
 }
 async function darCiente(linhas){
   const quem=sessionStorage.getItem('visia_nome')||sessionStorage.getItem('visia_user'), login=sessionStorage.getItem('visia_user');
