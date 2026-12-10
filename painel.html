@@ -136,6 +136,7 @@
   <h1>Painel de produção</h1>
   <span id="vivo">● ao vivo</span>
   <button onclick="modoTV()" title="Tela cheia para TV">⛶ Modo TV</button>
+  <a href="carregamento.html">🚚 Carregamento</a>
   <a href="abastecimento.html">Gestão de Fluxo</a>
   <a href="index.html">&larr; Menu</a>
 </header>
@@ -239,7 +240,7 @@ async function carregar(primeira){
   if(mp&&mp.ok){ CEL={}; (mp.modulos||[]).forEach(x=>CEL[x.id_produto]=x); }
   const cels={}; Object.values(CEL).forEach(x=>{ if(x.celula) cels[up(x.celula)]=x.celula; });
   MODS.forEach(x=>{ if(x.celula && !cels[up(x.celula)]) cels[up(x.celula)]=x.celula; });
-  MONTAGENS=Object.values(cels).sort((x,y)=>x.localeCompare(y,'pt-BR',{numeric:true}));
+  MONTAGENS=Object.values(cels).filter(x=>/^montagem\b/i.test(String(x).trim())).sort((x,y)=>x.localeCompare(y,'pt-BR',{numeric:true}));   // só células de montagem (Estoque e afins ficam fora)
   if(primeira){
     if(f&&f.ok) (f.feriados||[]).forEach(x=>FERIADOS[x]=1);
     let lista=(s&&s.ok&&s.setores)? s.setores.filter(x=>x.ativo!==false).map(x=>x.setor).filter(x=>!/^montagem\b/i.test(x)) : [];

@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VISIA · Carregamento</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  :root{--marinho:#1A2540;--azul:#185FA5;--fundo:#EEF1F5;--linha:#E1E6EC;--suave:#6B7280;--verde:#1D9E75;--amarelo:#F2B807;--laranja:#E8790F;--vermelho:#E24B4A;--cinza:#C4CDD8;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--fundo);color:var(--marinho);}
+  header{background:var(--marinho);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  header .logo{font-weight:800;letter-spacing:3px;font-size:20px} header h1{font-size:18px;font-weight:600}
+  header .dir{margin-left:auto;display:flex;gap:8px;align-items:center}
+  #vivo{font-size:12px;font-weight:600;color:#7FE0B5}
+  .hb{background:transparent;border:1px solid #4A5670;color:#fff;border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;text-decoration:none;font-family:inherit}
+  .hb:hover{background:#26324F}
+  .barra{background:#fff;border-bottom:1px solid var(--linha);padding:10px 20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--suave)}
+  .seg{display:inline-flex;border:1px solid #D8DCE3;border-radius:999px;overflow:hidden;background:#fff}
+  .seg button{border:none;background:none;padding:6px 13px;font-size:12.5px;font-weight:600;font-family:inherit;color:#4B5563;cursor:pointer}
+  .seg button+button{border-left:1px solid #EEF0F4} .seg button.on{background:var(--marinho);color:#fff}
+  .seg.az button.on{background:var(--azul)}
+  select{border:1px solid #D8DCE3;border-radius:8px;padding:6px 10px;font-family:inherit;font-size:12.5px;color:var(--marinho);background:#fff}
+  .sep{width:1px;height:22px;background:#E1E6EC}
+  main{padding:16px 20px;display:grid;gap:14px}
+  .kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+  .k{background:#fff;border:1px solid var(--linha);border-radius:14px;padding:14px 16px;cursor:pointer;transition:border-color .15s,transform .08s}
+  .k:hover{border-color:var(--azul);transform:translateY(-1px)} .k.on{border:2px solid var(--azul);padding:13px 15px}
+  .k .l{font-size:12px;color:var(--suave);font-weight:600} .k .v{font-size:32px;font-weight:800;margin:4px 0 2px;letter-spacing:-.5px} .k .v small{font-size:14px;color:var(--suave);font-weight:600}
+  .k .d{font-size:11.5px;color:var(--suave)} .k.red .v{color:#C62828} .k.amb .v{color:#B45309} .k.ok .v{color:#158060} .k.blue .v{color:var(--azul)}
+  .k.red{background:#FFF7F7;border-color:#F4C7C7}
+  .g{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:14px}
+  .card{background:#fff;border:1px solid var(--linha);border-radius:14px;padding:14px 16px;min-width:0}
+  .card h3{font-size:14.5px;display:flex;align-items:center;gap:8px;margin-bottom:2px} .card h3 small{margin-left:auto;font-weight:500;font-size:11.5px;color:var(--suave)}
+  .card .s{font-size:11.5px;color:var(--suave);margin-bottom:10px}
+  .leg{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--suave);margin-top:8px} .leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  svg text{font-family:inherit}
+  .bh{cursor:pointer} .bh:hover{opacity:.85}
+  .ob{display:grid;grid-template-columns:110px 1fr 34px;gap:8px;align-items:center;padding:5px 0;font-size:12.5px;cursor:pointer;border-radius:6px}
+  .ob:hover{background:#F5F8FC} .ob .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .ob .t{text-align:right;font-weight:700}
+  .stk{display:flex;height:16px;border-radius:5px;overflow:hidden;background:#F1F3F6} .stk span{display:block;height:100%}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{text-align:left;color:var(--suave);font-weight:600;font-size:11.5px;padding:8px;border-bottom:1px solid var(--linha);white-space:nowrap}
+  td{padding:9px 8px;border-bottom:1px solid #F1F3F6;vertical-align:middle}
+  tr.cl{cursor:pointer} tr.cl:hover td{background:#F7FAFD}
+  .mn{font-weight:700;font-size:13px} .ms{font-size:11.5px;color:var(--suave)}
+  .st{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:700;white-space:nowrap}
+  .st i{width:7px;height:7px;border-radius:50%;background:currentColor}
+  .st.carregado{background:#E6F1FB;color:#185FA5} .st.pronto{background:#E8F6F0;color:#158060} .st.linha{background:#FFF3C4;color:#8A5A00} .st.producao{background:#F1F3F6;color:#4B5563}
+  .at{background:#E24B4A;color:#fff;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:5px;margin-left:6px;letter-spacing:.3px}
+  .st.pronto i{animation:p 1.4s ease-in-out infinite} @keyframes p{50%{opacity:.25}}
+  .alt{display:inline-grid;border-radius:6px;background:#E24B4A;color:#fff;font-weight:800;animation:altbg 1.6s steps(1) infinite}
+  .alt>span{grid-area:1/1;text-align:center;white-space:nowrap} .alt .b{visibility:hidden}
+  .alt .a{animation:altA 1.6s steps(1) infinite} .alt .b{animation:altB 1.6s steps(1) infinite}
+  .alt.big{font-size:12px;padding:4px 10px} .alt.sm{font-size:10.5px;padding:2px 7px;letter-spacing:.2px}
+  @keyframes altA{0%{visibility:visible}50%{visibility:hidden}} @keyframes altB{0%{visibility:hidden}50%{visibility:visible}}
+  @keyframes altbg{0%{background:#E24B4A}50%{background:#B91C1C}}
+  .lv{display:inline-block;margin-top:4px;background:#E24B4A;color:#fff;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:5px;letter-spacing:.3px;animation:pv 1s ease-in-out infinite}
+  @keyframes pv{50%{opacity:.35}} .k.pisca{animation:kp 1.2s ease-in-out infinite} @keyframes kp{50%{background:#FDE2E2;border-color:#E24B4A}}
+  tr.lvr td{background:#FFF8F8}
+  .lvbox{background:#FDEBEC;color:#A32D2D;border-radius:10px;padding:9px 12px;font-size:12.5px;margin-bottom:12px}
+  .pin{width:56px;text-align:center;font-weight:700;font-size:13px;padding:5px;border:1px solid #D8DCE3;border-radius:8px;font-family:inherit;color:var(--marinho)}
+  .vazio{color:var(--suave);font-style:italic;font-size:12.5px;padding:14px 4px}
+  .tb{display:flex;align-items:center;gap:8px;margin-bottom:8px} .tb h3{margin:0}
+  .bt{border:1px solid #D8DCE3;background:#fff;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:600;color:var(--marinho);cursor:pointer;font-family:inherit}
+  .bt:hover{background:#F5F7FA} .bt.pri{background:var(--azul);border-color:var(--azul);color:#fff} .bt.pri:hover{background:#13508C}
+  .filtro{font-size:12px;background:#E6F1FB;color:#0C447C;border-radius:999px;padding:3px 10px;font-weight:600;cursor:pointer}
+  .ovd{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+  .cx{background:#fff;border-radius:16px;padding:18px 20px;width:100%;max-width:460px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+  .cx h2{font-size:17px;display:flex;justify-content:space-between;align-items:center;margin-bottom:2px} .cx .sub{font-size:12px;color:var(--suave);margin-bottom:12px}
+  .pas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px} .pas div{background:#F7F9FC;border-radius:10px;padding:8px 10px;font-size:11px;color:var(--suave)} .pas b{display:block;font-size:13px;color:var(--marinho);margin-top:2px}
+  label.f{display:block;font-size:12px;color:var(--suave);font-weight:600;margin-bottom:8px} label.f input{display:block;width:100%;margin-top:4px;font-size:14px;padding:8px;border:1px solid #D8DCE3;border-radius:8px;font-family:inherit}
+  #st{padding:60px;text-align:center;color:var(--suave)}
+  @media (max-width:1300px){.kpis{grid-template-columns:repeat(4,1fr)} .g{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">VISIA</span><h1>Carregamento</h1>
+  <div class="dir"><span id="vivo">● carregando…</span><a class="hb" href="painel.html">← Painel</a></div>
+</header>
+<div class="barra">
+  Período: <span class="seg" id="per"></span>
+  <span class="sep"></span> Montagem: <span class="seg az" id="mon"></span>
+  <span class="sep"></span> Obra: <select id="obra" onchange="OBRA=this.value;salvar();render()"></select>
+  <span class="sep"></span><span id="param"></span>
+  <span id="filtroAtivo"></span>
+</div>
+<div id="st">Carregando dados da planilha…</div>
+<main id="wrap" style="display:none">
+  <div class="kpis" id="kpis"></div>
+  <div class="g">
+    <div class="card"><h3>Carregamentos no tempo <small id="s-tempo"></small></h3><div class="s">Planejado (aba Modulos) × realizado (apontado). Clique numa barra para ver os módulos.</div><div id="tempo"></div>
+      <div class="leg"><span><i style="background:#D6DCE5"></i>planejado</span><span><i style="background:var(--azul)"></i>carregado</span><span><i style="background:var(--vermelho)"></i>planejado e atrasado</span></div></div>
+    <div class="card"><h3>Situação dos módulos</h3><div class="s">Módulos com carregamento no período</div><div id="donut"></div></div>
+    <div class="card"><h3>Por obra / destino</h3><div class="s">Clique para filtrar</div><div id="obras"></div>
+      <div class="leg"><span><i style="background:var(--azul)"></i>carregado</span><span><i style="background:var(--verde)"></i>pronto</span><span><i style="background:var(--amarelo)"></i>na linha</span><span><i style="background:var(--cinza)"></i>em produção</span></div></div>
+  </div>
+  <div class="card">
+    <div class="tb"><h3 id="t-tab">Módulos</h3><span id="lim"></span><span style="margin-left:auto"></span><button class="bt" onclick="baixarExcel()">⬇ Excel</button></div>
+    <div id="tab"></div>
+  </div>
+</main>
+<script>
+const URL='https://script.google.com/macros/s/AKfycbyRmbuI33AEe4LJObYZZ4WPujjc3fyzAzHHMd1kli1pUQaar-Y99xulhfRgixecuoW0/exec';
+let _cb=0;
+function jsonp(params){ return new Promise((res,rej)=>{ const cb='__cbc'+(_cb++), s=document.createElement('script');
+  const to=setTimeout(()=>{limpa();rej(new Error('timeout'));},25000); function limpa(){clearTimeout(to);delete window[cb];s.remove();}
+  window[cb]=d=>{limpa();res(d);}; s.onerror=()=>{limpa();rej(new Error('erro'));}; s.src=URL+'?'+params+'&callback='+cb+'&t='+Date.now(); document.body.appendChild(s); }); }
+async function api(params){
+  try{ return await jsonp(params); }catch(_){}
+  try{ const r=await fetch(URL+'?'+params+'&t='+Date.now(),{cache:'no-store'}); if(r.ok) return JSON.parse(await r.text()); }catch(_){}
+  return null;
+}
+/* datas como número de dias (UTC) */
+function dia(s){ const m=String(s||'').match(/^(\d{2})\/(\d{2})\/(\d{4})/); return m?Math.floor(Date.UTC(+m[3],+m[2]-1,+m[1])/86400000):null; }
+function diaDeIso(x){ const m=String(x||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m?Math.floor(Date.UTC(+m[1],+m[2]-1,+m[3])/86400000):null; }
+function hojeDia(){ return Math.floor((Date.now()-3*3600000)/86400000); }
+function fmt(d){ if(d==null) return '—'; const x=new Date(d*86400000); return String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0'); }
+function fmtA(d){ if(d==null) return '—'; const x=new Date(d*86400000); return fmt(d)+'/'+x.getUTCFullYear(); }
+function fmtDH(x){ const m=String(x||'').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/); return m?m[3]+'/'+m[2]+' '+m[4]+':'+m[5]:'—'; }
+function agoraIso(){ return new Date(Date.now()-3*3600000).toISOString().slice(0,16); }
+const SEM=['dom','seg','ter','qua','qui','sex','sáb'];
+let FERIADOS={}, DIAS_LIB=2;
+function iso(d){ return new Date(d*86400000).toISOString().slice(0,10); }
+function util(d){ const w=new Date(d*86400000).getUTCDay(); return w!==0 && w!==6 && !FERIADOS[iso(d)]; }
+function antUtil(d,n){ let x=d; while(n>0){ x--; if(util(x)) n--; } return x; }   // n dias úteis antes
+function up(s){ return String(s||'').trim().toUpperCase(); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+let CEL={}, EXEC={}, MONTAGENS=[], PER='7', MONT='', OBRA='', KF='', SEL=null;
+try{ const g=JSON.parse(localStorage.getItem('visia_carga')||'{}'); PER=g.per||'7'; MONT=g.mont||''; OBRA=g.obra||''; }catch(_){}
+function salvar(){ try{ localStorage.setItem('visia_carga',JSON.stringify({per:PER,mont:MONT,obra:OBRA})); }catch(_){} }
+
+const PERIODOS=[['sem','Semana'],['7','7 dias'],['15','15 dias'],['mes','Mês'],['tudo','Todo o planejamento']];
+function janela(){
+  const h=hojeDia();
+  if(PER==='7') return {de:h, ate:h+6, rot:'próximos 7 dias'};
+  if(PER==='15') return {de:h, ate:h+14, rot:'próximos 15 dias'};
+  if(PER==='sem'){ const w=new Date(h*86400000).getUTCDay(), seg=h-((w+6)%7); return {de:seg, ate:seg+6, rot:'semana '+fmt(seg)+' a '+fmt(seg+6)}; }
+  if(PER==='mes'){ const x=new Date(h*86400000), ini=Math.floor(Date.UTC(x.getUTCFullYear(),x.getUTCMonth(),1)/86400000), fim=Math.floor(Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+1,1)/86400000)-1;
+    return {de:ini, ate:fim, rot:['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][x.getUTCMonth()]}; }
+  return {de:null, ate:null, rot:'todo o planejamento'};
+}
+const STAT={carregado:['Carregado','var(--azul)'], pronto:['Pronto p/ carregar','var(--verde)'], linha:['Na linha','var(--amarelo)'], producao:['Em produção','var(--cinza)']};
+
+function modulos(){
+  const h=hojeDia();
+  return Object.values(CEL).filter(c=>MONTAGENS.some(m=>up(m)===up(c.celula))).map(c=>{
+    const x=EXEC[c.id_produto]||{};
+    const status = x.carregado_em?'carregado' : x.liberado_em?'pronto' : x.entrada_real?'linha' : 'producao';
+    const plan=dia(c.data_carregamento), real=diaDeIso(x.carregado_em);
+    return {id:c.id_produto, nome:c.nome_produto, tip:c.tipologia, cel:c.celula, obra:(c.obra_destino||'').trim()||'Sem obra',
+      ent:dia(c.data_entrada), sai:dia(c.data_saida), plan, real, x, status, atrasado: plan!=null && plan<h && status!=='carregado',
+      prazoLib: plan==null?null:antUtil(plan,DIAS_LIB), libVencida: plan!=null && (status==='producao'||status==='linha') && h>=antUtil(plan,DIAS_LIB),
+      noPrazo: real!=null && plan!=null && real<=plan};
+  }).filter(m=>(!MONT||up(m.cel)===up(MONT)) && (!OBRA||m.obra===OBRA));
+}
+function noPeriodo(m,J){ if(J.de==null) return m.plan!=null||m.real!=null;
+  return (m.plan!=null&&m.plan>=J.de&&m.plan<=J.ate) || (m.real!=null&&m.real>=J.de&&m.real<=J.ate); }
+
+async function carregar(){
+  const [mp,ex,fe]=await Promise.all([api('action=modulos_pcp'), api('action=execucao_linha'), Object.keys(FERIADOS).length?null:api('action=feriados')]);
+  if(fe&&fe.ok) (fe.feriados||[]).forEach(x=>FERIADOS[x]=1);
+  if(mp&&mp.ok&&mp.dias_lib!=null) DIAS_LIB=+mp.dias_lib;
+  if(!mp||!mp.ok){ marcar(false); if(!Object.keys(CEL).length) document.getElementById('st').textContent='Não foi possível ler a planilha. Tente recarregar.'; return; }
+  CEL={}; (mp.modulos||[]).forEach(x=>CEL[x.id_produto]=x);
+  if(ex&&ex.ok){ EXEC={}; (ex.registros||[]).forEach(x=>EXEC[x.id_produto]=x); }
+  const cels={}; Object.values(CEL).forEach(x=>{ if(x.celula && /^montagem\b/i.test(x.celula.trim())) cels[up(x.celula)]=x.celula.trim(); });
+  MONTAGENS=Object.values(cels).sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
+  document.getElementById('st').style.display='none'; document.getElementById('wrap').style.display='';
+  marcar(true); render();
+}
+function marcar(ok){ const v=document.getElementById('vivo'); v.textContent=ok?'● ao vivo · atualizado '+new Date().toLocaleTimeString('pt-BR').slice(0,5):'● sem conexão — última leitura'; v.style.color=ok?'#7FE0B5':'#F7A1A1'; }
+
+function ehGestor(){ const pf=(sessionStorage.getItem('visia_perfil')||'').toLowerCase().trim(); return pf==='master'||pf==='administrador'; }
+function desenharParam(){
+  const el=document.getElementById('param');
+  el.innerHTML = ehGestor()
+    ? `Liberar <input id="p-dl" type="number" min="0" max="30" value="${DIAS_LIB}" class="pin" onchange="salvarParam()" title="Dias úteis antes da data de carregamento em que o módulo já deve estar liberado da linha"> dias úteis antes do carregamento`
+    : `Liberar <b>${DIAS_LIB}</b> dia(s) útil(eis) antes do carregamento`;
+}
+async function salvarParam(){
+  const v=parseInt(document.getElementById('p-dl').value,10);
+  if(isNaN(v)||v<0||v>30){ alert('Informe um número de 0 a 30.'); document.getElementById('p-dl').value=DIAS_LIB; return; }
+  const r=await api('action=salvar_param_carga&usuario='+encodeURIComponent(sessionStorage.getItem('visia_user')||'')+'&dias_lib='+v);
+  if(!r||!r.ok){ alert('Não foi possível salvar: '+((r&&r.erro)||'sem conexão')+'.'); document.getElementById('p-dl').value=DIAS_LIB; return; }
+  DIAS_LIB=r.dias_lib; render();
+}
+function render(){
+  desenharParam();
+  document.getElementById('per').innerHTML=PERIODOS.map(([v,t])=>`<button class="${PER===v?'on':''}" onclick="PER='${v}';KF='';SEL=null;salvar();render()">${t}</button>`).join('');
+  document.getElementById('mon').innerHTML=[['','Todas'],...MONTAGENS.map(m=>[m,m])].map(([v,t])=>`<button class="${up(MONT)===up(v)?'on':''}" onclick="MONT='${esc(v)}';salvar();render()">${esc(t)}</button>`).join('');
+  const todos0=Object.values(CEL).filter(c=>MONTAGENS.some(m=>up(m)===up(c.celula)));
+  const obras=[...new Set(todos0.map(c=>(c.obra_destino||'').trim()||'Sem obra'))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  document.getElementById('obra').innerHTML='<option value="">Todas</option>'+obras.map(o=>`<option ${o===OBRA?'selected':''}>${esc(o)}</option>`).join('');
+  const J=janela(), h=hojeDia(), todos=modulos(), per=todos.filter(m=>noPeriodo(m,J));
+  // KPIs
+  const plan=per.filter(m=>m.plan!=null&&(J.de==null||(m.plan>=J.de&&m.plan<=J.ate)));
+  const carr=per.filter(m=>m.real!=null&&(J.de==null||(m.real>=J.de&&m.real<=J.ate)));
+  const noPrazo=carr.filter(m=>m.noPrazo), pronto=todos.filter(m=>m.status==='pronto'), atr=todos.filter(m=>m.atrasado);
+  const libVenc=todos.filter(m=>m.libVencida);
+  const semData=todos.filter(m=>m.plan==null && m.status!=='carregado' && (m.status!=='producao' || (m.sai!=null && m.sai<=h+14)));
+  const pct=(a,b)=>b?Math.round(a/b*100):null;
+  const K=[
+    ['plan','Planejados',plan.length,'carregamentos '+J.rot,'blue'],
+    ['carr','Carregados',carr.length,(pct(carr.filter(m=>m.plan!=null&&(J.de==null||(m.plan>=J.de&&m.plan<=J.ate))).length,plan.length)??'—')+'% do planejado no período','ok'],
+    ['prazo','Aderência ao prazo',pct(noPrazo.length,carr.length)==null?'—':pct(noPrazo.length,carr.length)+'<small>%</small>',noPrazo.length+' de '+carr.length+' carregados até a data planejada',pct(noPrazo.length,carr.length)!=null&&pct(noPrazo.length,carr.length)<80?'amb':'ok'],
+    ['pronto','Prontos p/ carregar',pronto.length,'liberados da linha, aguardando caminhão',pronto.length?'ok':''],
+    ['libv','Liberação vencida',libVenc.length,'não liberado até '+DIAS_LIB+' dia(s) útil(eis) antes do carregamento',libVenc.length?'red pisca':'ok'],
+    ['atr','Atrasados',atr.length,'data planejada passou e não carregou',atr.length?'red':'ok'],
+    ['sem','Sem data de carregamento',semData.length,'na linha / prontos / saindo em 14 dias',semData.length?'amb':'ok']];
+  document.getElementById('kpis').innerHTML=K.map(([k,l,v,d,c])=>`<div class="k ${c} ${KF===k?'on':''}" onclick="KF=KF==='${k}'?'':'${k}';SEL=null;render()"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('');
+  const LISTAS={plan,carr,prazo:noPrazo,pronto,libv:libVenc,atr,sem:semData};
+  graficoTempo(todos,J); donut(per); obrasBar(per);
+  // tabela
+  let lista=SEL?SEL.lista:KF?LISTAS[KF]:per;
+  const tit=SEL?SEL.t:KF?K.find(x=>x[0]===KF)[1]:'Módulos com carregamento — '+J.rot;
+  document.getElementById('filtroAtivo').innerHTML=(KF||SEL)?`<span class="filtro" onclick="KF='';SEL=null;render()">✕ limpar filtro: ${esc(tit)}</span>`:'';
+  document.getElementById('t-tab').textContent=tit+' ('+lista.length+')';
+  lista=lista.slice().sort((a,b)=>(b.atrasado-a.atrasado)||(b.libVencida-a.libVencida)||((a.plan??9e9)-(b.plan??9e9))||a.id.localeCompare(b.id));
+  window._LISTA=lista;
+  document.getElementById('tab').innerHTML=!lista.length?'<div class="vazio">Nenhum módulo neste filtro.</div>':
+   `<div style="overflow-x:auto"><table><tr><th>Módulo</th><th>Montagem</th><th>Obra / destino</th><th>Linha (plano)</th><th>Carregamento planejado</th><th>Situação</th><th>Carregado em</th></tr>${lista.map(m=>{
+     const s=STAT[m.status], dif=m.real!=null&&m.plan!=null?m.real-m.plan:null;
+     return `<tr class="cl ${m.libVencida?'lvr':''}" onclick="abrir('${esc(m.id).replace(/'/g,"\\'")}')"><td><div class="mn">${esc(m.id)}</div><div class="ms">${esc(m.nome||'')}${m.tip?' · Tip. '+esc(m.tip):''}</div></td>
+      <td>${esc(m.cel)}</td><td>${esc(m.obra)}</td><td>${fmt(m.ent)} → ${fmt(m.sai)}</td>
+      <td>${celPlano(m,h)}</td>
+      <td><span class="st ${m.status}"><i></i>${s[0]}</span></td>
+      <td>${m.x.carregado_em?fmtDH(m.x.carregado_em)+(dif?` <span style="font-size:11px;font-weight:700;color:${dif>0?'#A32D2D':'#158060'}">${dif>0?'+':''}${dif}d</span>`:'')+`<div class="ms">${esc(m.x.carregado_por||'')}${m.x.destino_carregado?' · '+esc(m.x.destino_carregado):''}</div>`:'—'}</td></tr>`; }).join('')}</table></div>`;
+}
+
+// data planejada + "liberar até": quando vencido, o selo pisca alternando a data e o aviso
+function alt(txt,aviso,cls){ return `<span class="alt ${cls}"><span class="a">${txt}</span><span class="b">${aviso}</span></span>`; }
+function celPlano(m,h){
+  if(m.plan==null) return '<b style="color:#B45309">sem data</b>';
+  const d=m.plan===h?'HOJE':SEM[new Date(m.plan*86400000).getUTCDay()]+' '+fmt(m.plan);
+  const lib = m.prazoLib!=null && (m.status==='producao'||m.status==='linha') ? 'liberar até '+fmt(m.prazoLib) : '';
+  const avisos=[m.atrasado?'ATRASADO':'', m.libVencida?'LIBERAÇÃO VENCIDA':''].filter(Boolean).join(' · ');
+  if(avisos) return alt(d+(lib?' · '+lib:''), avisos, 'big');          // um selo só, alternando data ↔ aviso
+  return `<b>${d}</b>${lib?` <span class="ms">· ${lib}</span>`:''}`;
+}
+/* gráfico de barras: por dia (até 31 dias) ou por semana */
+function graficoTempo(todos,J){
+  const h=hojeDia();
+  let de=J.de, ate=J.ate;
+  if(de==null){ const ds=todos.flatMap(m=>[m.plan,m.real]).filter(x=>x!=null); if(!ds.length){ document.getElementById('tempo').innerHTML='<div class="vazio">Nenhum módulo com data de carregamento.</div>'; return; } de=Math.min(...ds); ate=Math.max(...ds,h); }
+  const porSemana=(ate-de)>16;
+  const chave=d=>porSemana?d-((new Date(d*86400000).getUTCDay()+6)%7):d;
+  const B=[]; for(let d=chave(de); d<=ate; d+=porSemana?7:1) B.push({k:d, p:[], r:[], a:[]});
+  const idx={}; B.forEach((b,i)=>idx[b.k]=i);
+  todos.forEach(m=>{ if(m.plan!=null&&idx[chave(m.plan)]!=null){ const b=B[idx[chave(m.plan)]]; (m.atrasado?b.a:b.p).push(m); }
+                     if(m.real!=null&&idx[chave(m.real)]!=null) B[idx[chave(m.real)]].r.push(m); });
+  document.getElementById('s-tempo').textContent=porSemana?'por semana':'por dia';
+  const W=Math.max(560,B.length*(porSemana?46:38)), H=230, L=30, R=10, T=18, BB=40, mx=Math.max(2,...B.map(b=>Math.max(b.p.length+b.a.length,b.r.length)));
+  const cw=(W-L-R)/B.length, bw=Math.min(16,cw*0.34), y=v=>T+(H-T-BB)*(1-v/mx);
+  let s=`<svg width="100%" viewBox="0 0 ${W} ${H}" style="max-height:250px">`;
+  for(let v=0; v<=mx; v+=Math.max(1,Math.ceil(mx/4))) s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#EEF0F4"/><text x="${L-6}" y="${y(v)+4}" font-size="10" fill="#9AA4B2" text-anchor="end">${v}</text>`;
+  B.forEach((b,i)=>{ const cx=L+cw*i+cw/2, hj=porSemana?(h>=b.k&&h<b.k+7):b.k===h;
+    if(hj) s+=`<rect x="${cx-cw/2+1}" y="${T-6}" width="${cw-2}" height="${H-T-BB+6}" fill="#E6F1FB" rx="4"/>`;
+    const np=b.p.length, na=b.a.length;
+    if(na) s+=`<rect class="bh" onclick="selBarra(${i},'p')" x="${cx-bw-1}" y="${y(np+na)}" width="${bw}" height="${y(np)-y(np+na)}" fill="var(--vermelho)" rx="2"><title>${na} planejado(s) atrasado(s)</title></rect>`;
+    if(np) s+=`<rect class="bh" onclick="selBarra(${i},'p')" x="${cx-bw-1}" y="${y(np)}" width="${bw}" height="${y(0)-y(np)}" fill="#D6DCE5" rx="2"><title>${np} planejado(s)</title></rect>`;
+    if(b.r.length) s+=`<rect class="bh" onclick="selBarra(${i},'r')" x="${cx+1}" y="${y(b.r.length)}" width="${bw}" height="${y(0)-y(b.r.length)}" fill="var(--azul)" rx="2"><title>${b.r.length} carregado(s)</title></rect>`;
+    const tot=np+na; if(tot||b.r.length) s+=`<text x="${cx}" y="${y(Math.max(tot,b.r.length))-5}" font-size="10.5" font-weight="700" fill="#1A2540" text-anchor="middle">${b.r.length}/${tot}</text>`;
+    const lab=porSemana?'sem '+fmt(b.k):SEM[new Date(b.k*86400000).getUTCDay()]; const lab2=porSemana?'':fmt(b.k);
+    s+=`<text x="${cx}" y="${H-BB+15}" font-size="10.5" fill="${hj?'#185FA5':'#6B7280'}" font-weight="${hj?700:400}" text-anchor="middle">${lab}</text>`;
+    if(lab2) s+=`<text x="${cx}" y="${H-BB+28}" font-size="10" fill="${hj?'#185FA5':'#9AA4B2'}" text-anchor="middle">${lab2}</text>`;
+  });
+  s+='</svg>'; document.getElementById('tempo').innerHTML=`<div style="overflow-x:auto">${s}</div>`;
+  window._BARRAS=B; window._SEMANA=porSemana;
+}
+function selBarra(i,t){ const b=window._BARRAS[i], rot=window._SEMANA?'semana de '+fmt(b.k):SEM[new Date(b.k*86400000).getUTCDay()]+' '+fmt(b.k);
+  SEL={t:(t==='r'?'Carregados — ':'Planejados — ')+rot, lista:t==='r'?b.r:b.p.concat(b.a)}; KF=''; render(); document.getElementById('tab').scrollIntoView({behavior:'smooth',block:'start'}); }
+
+function donut(per){
+  const c={carregado:0,pronto:0,linha:0,producao:0}; per.forEach(m=>c[m.status]++); const tot=per.length;
+  const R=62, r=40, cx=80, cy=80; let a=-Math.PI/2, s=`<svg width="160" height="160" viewBox="0 0 160 160">`;
+  if(!tot) s+=`<circle cx="${cx}" cy="${cy}" r="${(R+r)/2}" fill="none" stroke="#EEF0F4" stroke-width="${R-r}"/>`;
+  Object.keys(c).forEach(k=>{ if(!c[k]) return; const f=c[k]/tot, a2=a+f*2*Math.PI, big=f>0.5?1:0;
+    const p=(ang,rr)=>[cx+rr*Math.cos(ang), cy+rr*Math.sin(ang)];
+    if(f>=0.999){ s+=`<circle class="bh" onclick="selStatus('${k}')" cx="${cx}" cy="${cy}" r="${(R+r)/2}" fill="none" stroke="${STAT[k][1]}" stroke-width="${R-r}"/>`; }
+    else { const [x1,y1]=p(a,R),[x2,y2]=p(a2,R),[x3,y3]=p(a2,r),[x4,y4]=p(a,r);
+      s+=`<path class="bh" onclick="selStatus('${k}')" d="M${x1},${y1} A${R},${R} 0 ${big} 1 ${x2},${y2} L${x3},${y3} A${r},${r} 0 ${big} 0 ${x4},${y4} Z" fill="${STAT[k][1]}"><title>${STAT[k][0]}: ${c[k]}</title></path>`; }
+    a=a2; });
+  s+=`<text x="${cx}" y="${cy+2}" font-size="26" font-weight="800" fill="#1A2540" text-anchor="middle">${tot}</text><text x="${cx}" y="${cy+18}" font-size="10.5" fill="#6B7280" text-anchor="middle">módulos</text></svg>`;
+  document.getElementById('donut').innerHTML=`<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">${s}<div style="display:grid;gap:8px;font-size:12.5px">${Object.keys(c).map(k=>`<div class="bh" onclick="selStatus('${k}')" style="display:flex;align-items:center;gap:8px"><i style="width:11px;height:11px;border-radius:3px;background:${STAT[k][1]};display:inline-block"></i>${STAT[k][0]} <b style="margin-left:auto;padding-left:10px">${c[k]}</b><span style="color:var(--suave);width:34px;text-align:right">${tot?Math.round(c[k]/tot*100):0}%</span></div>`).join('')}</div></div>`;
+}
+function selStatus(k){ const J=janela(); SEL={t:STAT[k][0]+' — '+J.rot, lista:modulos().filter(m=>noPeriodo(m,J)&&m.status===k)}; KF=''; render(); }
+
+function obrasBar(per){
+  const g={}; per.forEach(m=>{ (g[m.obra]=g[m.obra]||{carregado:0,pronto:0,linha:0,producao:0,t:0}); g[m.obra][m.status]++; g[m.obra].t++; });
+  const ks=Object.keys(g).sort((a,b)=>g[b].t-g[a].t);
+  document.getElementById('obras').innerHTML=!ks.length?'<div class="vazio">Sem módulos no período.</div>':ks.map(o=>`<div class="ob" onclick="OBRA=OBRA==='${esc(o)}'?'':'${esc(o)}';salvar();render()" title="Clique para filtrar ${esc(o)}">
+    <span class="n">${esc(o)}</span><span class="stk">${['carregado','pronto','linha','producao'].map(k=>g[o][k]?`<span style="width:${g[o][k]/g[o].t*100}%;background:${STAT[k][1]}" title="${STAT[k][0]}: ${g[o][k]}"></span>`:'').join('')}</span><span class="t">${g[o].carregado}/${g[o].t}</span></div>`).join('');
+}
+
+/* janela do módulo: apontar carregamento real */
+function possoApontar(){ const pf=(sessionStorage.getItem('visia_perfil')||'').toLowerCase(); return !!sessionStorage.getItem('visia_user') && pf!=='visualizador'; }
+function abrir(id){
+  const m=(window._LISTA||[]).find(x=>x.id===id) || modulos().find(x=>x.id===id); if(!m) return;
+  const x=m.x, pode=possoApontar();
+  let corpo=`<div class="pas"><div>Entrada na linha<b>${x.entrada_real?fmtDH(x.entrada_real):'—'}</b></div><div>Liberado<b>${x.liberado_em?fmtDH(x.liberado_em):'—'}</b></div><div>Carregamento planejado<b>${m.plan==null?'sem data':fmtA(m.plan)}</b></div></div>`;
+  if(m.libVencida) corpo+=`<div class="lvbox">⚠ Liberação vencida: o módulo deveria estar liberado da linha até <b>${fmtA(m.prazoLib)}</b> (${DIAS_LIB} dia(s) útil(eis) antes do carregamento).</div>`;
+  if(x.carregado_em) corpo+=`<div style="background:#E6F1FB;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px"><b>Carregado em ${fmtDH(x.carregado_em)}</b><div class="ms">por ${esc(x.carregado_por||'—')}${x.destino_carregado?' · destino '+esc(x.destino_carregado):''}</div></div>`;
+  if(!x.liberado_em) corpo+=`<div class="vazio" style="padding:4px 0 8px">O módulo ainda não foi liberado da linha. Primeiro aponte a liberação no Painel de produção.</div>`;
+  else if(pode) corpo+=`<label class="f">Data e hora do carregamento<input type="datetime-local" id="c-q" value="${x.carregado_em||agoraIso()}" max="${agoraIso()}"></label>
+    <label class="f">Obra / destino<input id="c-d" value="${esc(x.destino_carregado||(m.obra==='Sem obra'?'':m.obra))}" placeholder="Lages"></label>
+    <div style="display:flex;gap:8px">${x.carregado_em?`<button class="bt" style="flex:1;padding:10px;color:#A32D2D" onclick="salvarCarga(true)">Desfazer</button>`:''}<button class="bt pri" id="c-ok" style="flex:2;padding:10px" onclick="salvarCarga(false)">${x.carregado_em?'Corrigir':'✓ Confirmar carregamento'}</button></div>`;
+  else corpo+=`<div class="ms">Entre no sistema (menu inicial) para apontar o carregamento.</div>`;
+  const o=document.createElement('div'); o.className='ovd'; o.id='ov'; o.addEventListener('click',e=>{ if(e.target===o) o.remove(); });
+  o.innerHTML=`<div class="cx"><h2><span>${esc(m.id)}</span><button class="bt" onclick="document.getElementById('ov').remove()">✕</button></h2><div class="sub">${esc(m.nome||'')} · ${esc(m.cel)} · ${esc(m.obra)}</div>${corpo}</div>`;
+  document.body.appendChild(o); window._M=m;
+}
+async function salvarCarga(desfazer){
+  const m=window._M, q=(document.getElementById('c-q')||{}).value, d=(document.getElementById('c-d')||{}).value||'';
+  if(!desfazer && !q){ alert('Informe a data e a hora.'); return; }
+  if(desfazer && !confirm('Desfazer o apontamento de carregamento?')) return;
+  const bt=document.getElementById('c-ok'); if(bt){ bt.disabled=true; bt.textContent='Salvando…'; }
+  const r=await api('action=apontar_linha&marco=carregado&usuario='+encodeURIComponent(sessionStorage.getItem('visia_user')||'')+'&id_produto='+encodeURIComponent(m.id)+(desfazer?'&desfazer=1':'&quando='+encodeURIComponent(q)+'&destino='+encodeURIComponent(d)));
+  if(!r||!r.ok){ if(bt){ bt.disabled=false; bt.textContent='Tentar de novo'; } alert('Não foi possível salvar: '+((r&&r.erro)||'sem conexão')+'.'); return; }
+  const x=EXEC[m.id]=EXEC[m.id]||{id_produto:m.id};
+  x.carregado_em=desfazer?'':r.quando; x.carregado_por=desfazer?'':(r.por||''); x.destino_carregado=desfazer?'':(r.destino||d);
+  document.getElementById('ov').remove(); SEL=null; render();
+}
+
+/* Excel da lista atual */
+function carregarExcelJS(){ if(window.ExcelJS) return Promise.resolve();
+  return new Promise((res,rej)=>{ const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'; sc.onload=res; sc.onerror=()=>rej(new Error('ExcelJS')); document.head.appendChild(sc); }); }
+function dtX(isoTxt){ const m=String(isoTxt||'').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/); return m?new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5])):null; }
+async function baixarExcel(){
+  const lista=window._LISTA||[]; if(!lista.length){ alert('Nada para exportar neste filtro.'); return; }
+  try{ await carregarExcelJS(); }catch(_){ alert('Não foi possível carregar o gerador de Excel (sem internet?).'); return; }
+  const wb=new ExcelJS.Workbook(), ws=wb.addWorksheet('Carregamento',{views:[{state:'frozen',ySplit:3}]});
+  const C=[['ID produto',20],['Nome do produto',30],['Tipologia',10],['Célula de montagem',20],['Obra / destino',18],['Entrada (plano)',13],['Saída (plano)',13],['Carregamento planejado',15],['Liberar até',13],['Situação',22],['Entrada real',17],['Liberado',17],['Carregado em',17],['Carregado por',16],['Destino carregado',18],['Atraso (dias)',10]];
+  ws.columns=C.map(c=>({width:c[1]}));
+  ws.mergeCells(1,1,1,C.length); const t=ws.getCell(1,1); t.value='VISIA · Carregamento — '+document.getElementById('t-tab').textContent; t.font={bold:true,size:14,color:{argb:'FFFFFFFF'}}; t.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1A2540'}}; ws.getRow(1).height=24;
+  const hr=ws.getRow(3); C.forEach((c,i)=>{ const x=hr.getCell(i+1); x.value=c[0]; x.font={bold:true,color:{argb:'FFFFFFFF'},size:10}; x.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF185FA5'}}; x.alignment={wrapText:true,vertical:'middle',horizontal:'center'}; }); hr.height=30;
+  const dd=d=>d==null?null:new Date(d*86400000);
+  lista.forEach(m=>{ const r=ws.addRow([m.id,m.nome||'',m.tip||'',m.cel,m.obra,dd(m.ent),dd(m.sai),dd(m.plan),dd(m.prazoLib),STAT[m.status][0]+(m.atrasado?' (ATRASADO)':'')+(m.libVencida?' (LIBERAÇÃO VENCIDA)':''),dtX(m.x.entrada_real),dtX(m.x.liberado_em),dtX(m.x.carregado_em),m.x.carregado_por||'',m.x.destino_carregado||'',m.real!=null&&m.plan!=null?m.real-m.plan:null]);
+    [6,7,8,9].forEach(i=>r.getCell(i).numFmt='dd/mm/yyyy'); [11,12,13].forEach(i=>r.getCell(i).numFmt='dd/mm/yyyy hh:mm'); });
+  ws.autoFilter={from:{row:3,column:1},to:{row:3+lista.length,column:C.length}};
+  const buf=await wb.xlsx.writeBuffer(), a=document.createElement('a'); a.href=window.URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  a.download='VISIA_carregamento_'+new Date(Date.now()-3*3600000).toISOString().slice(0,10)+'.xlsx'; document.body.appendChild(a); a.click(); a.remove();
+}
+
+carregar(); setInterval(carregar, 120000);
+</script>
+</body>
+</html>
