@@ -123,20 +123,15 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
   <div class="sec">
     <div class="sec-head"><span class="dot" style="background:#1D9E75;"></span><h2>Planejamento de Fábrica</h2><span class="ln"></span></div>
     <div class="grid">
-      <a class="card" data-mod="gantt" href="gantt.html">
-        <div class="top"><div class="ico" style="background:#E6EEF8;">📅</div><span class="arrow">→</span></div>
-        <div class="nome">Planejamento de linha</div>
-        <div class="desc">Gantt com entrada e saída dos módulos na linha e a data de fabricação de cada peça. Impressão em A3.</div>
-      </a>
-      <a class="card" data-mod="carga" href="carga.html">
-        <div class="top"><div class="ico" style="background:#E4F3EC;">🧱</div><span class="arrow">→</span></div>
-        <div class="nome">Carga das formas</div>
-        <div class="desc">Formas ocupadas por dia em cada ativo (Painel CAD, Piso CAD, Teto GRC). Mostra onde o plano não cabe. Impressão em A3.</div>
-      </a>
       <a class="card" data-mod="painel" href="painel.html">
         <div class="top"><div class="ico" style="background:#FDEBEC;">📊</div><span class="arrow">→</span></div>
         <div class="nome">Painel de produção</div>
         <div class="desc">Status ao vivo por área: vencidas, risco de parada de linha, fila do dia, alertas de alteração do planejamento e programação para imprimir.</div>
+      </a>
+      <a class="card" data-mod="gantt" href="gantt.html">
+        <div class="top"><div class="ico" style="background:#E6EEF8;">📅</div><span class="arrow">→</span></div>
+        <div class="nome">Planejamento de linha</div>
+        <div class="desc">Gantt com entrada e saída dos módulos na linha e a data de fabricação de cada peça. Impressão em A3.</div>
       </a>
     </div>
   </div>
@@ -144,11 +139,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
   <div class="sec">
     <div class="sec-head"><span class="dot" style="background:#E24B4A;"></span><h2>Administração</h2><span class="ln"></span></div>
     <div class="grid">
-      <a class="card" data-mod="cadastro" href="cadastro.html">
-        <div class="top"><div class="ico i-cad">🗂️</div><span class="arrow">→</span></div>
-        <div class="nome">Cadastro</div>
-        <div class="desc">Cadastrar produtos e peças, com seriais e código de barras.</div>
-      </a>
       <a class="card" data-mod="setores" href="setores.html">
         <div class="top"><div class="ico" style="background:#EDE4FA;">🔀</div><span class="arrow">→</span></div>
         <div class="nome">Setores e Fluxos</div>
@@ -245,7 +235,7 @@ function aplicarPerfil(){
     c.style.display = perfilPermite(mod) ? 'flex' : 'none';
   });
   // esconde seções que ficaram sem cards visíveis
-  document.querySelectorAll('.secao').forEach(sec=>{
+  document.querySelectorAll('.sec').forEach(sec=>{
     const algum=[...sec.querySelectorAll('.card')].some(c=>c.style.display!=='none');
     sec.style.display=algum?'block':'none';
   });
